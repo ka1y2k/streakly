@@ -2,13 +2,14 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>STREAKLY</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   :root { --mx: 0; --my: 0; }
+  html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
   body {
     margin: 0; background: #05060d; color: #fff;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -16,7 +17,6 @@
   }
   .app { position: relative; z-index: 1; }
 
-  /* Фон со светящимися пятнами (виден только в режиме стекла) */
   .bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
   body:not(.glass) .bg { display: none; }
   .blob { position: absolute; border-radius: 50%; filter: blur(70px); will-change: transform; }
@@ -35,6 +35,7 @@
     background: #1c1c1e; color: #fff; font-size: 26px; line-height: 1; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
   }
+  .round.sm { width: 36px; height: 36px; font-size: 22px; }
   .round svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   .card { position: relative; overflow: hidden; background: #1c1c1e; border-radius: 24px; padding: 16px; margin-bottom: 12px; }
@@ -65,13 +66,32 @@
   .primary { background: #fff; color: #000; border: none; border-radius: 12px; padding: 10px 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
   .ghost { background: #2c2c2e; color: #fff; border: none; border-radius: 12px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
   .ghost.red { color: #ff6b61; }
+
+  /* Календарь: обзор */
   .months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .month { margin: 0; padding: 12px; }
+  .month { margin: 0; padding: 12px; cursor: pointer; }
   .mtitle { font-size: 14px; font-weight: 600; text-align: center; }
   .dots { display: grid; grid-template-columns: repeat(7, 6px); gap: 5px; justify-content: center; margin-top: 10px; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: #3a3a3c; }
   .dot.on { background: #fff; }
   .dot.gap { background: transparent; }
+
+  /* Календарь: месяц крупно */
+  .mdhead { display: flex; justify-content: space-between; align-items: center; }
+  .mdnav { display: flex; gap: 8px; }
+  .mdtitle { font-size: 22px; font-weight: 700; text-transform: capitalize; margin: 14px 0 10px; }
+  .wd { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: 12px; color: #8e8e93; }
+  .mdgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 6px; }
+  .day {
+    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    border-radius: 12px; background: rgba(255,255,255,.06); font-size: 15px; cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .day.gap { background: transparent; cursor: default; }
+  .day.future { color: #5a5a5f; }
+  .day.today { border-color: #fff; }
+  .day.sel { outline: 2px solid #8f7bff; outline-offset: 1px; }
+
   .bhead { display: flex; align-items: center; gap: 14px; }
   .chips { display: flex; gap: 6px; margin-top: 12px; }
   .chip { padding: 6px 12px; border-radius: 999px; background: #2c2c2e; color: #8e8e93; font-size: 13px; }
@@ -85,7 +105,6 @@
   .tab svg { width: 26px; height: 26px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .muted { text-align: center; color: #8e8e93; margin-top: 20px; }
 
-  /* Настройки */
   .opt { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; }
   .opt + .opt { border-top: 1px solid rgba(255,255,255,.08); margin-top: 6px; padding-top: 12px; }
   .opt-title { font-size: 16px; font-weight: 600; }
@@ -98,7 +117,6 @@
   .sw input:checked + span::before { transform: translateX(20px); }
   .sw input:disabled + span { opacity: .4; cursor: default; }
 
-  /* Стекло: включается классом glass на body */
   body.glass .card, body.glass .tabbar, body.glass .round {
     background: rgba(255,255,255,.07);
     -webkit-backdrop-filter: blur(24px) saturate(140%);
@@ -117,6 +135,7 @@
   body.glass .chip.on { background: #fff; }
   body.glass .check { border-color: rgba(255,255,255,.3); }
   body.glass .check.on { border-color: #fff; }
+  body.glass .day.gap { background: transparent; }
 </style>
 </head>
 <body class="glass">
@@ -180,10 +199,27 @@
     </section>
 
     <section class="view" id="view-cal" hidden>
-      <div class="card">
-        <div class="sub" style="margin-top:0">Отметки за три месяца. Чем ярче точка, тем больше привычек выполнено в тот день.</div>
+      <div id="calOverview">
+        <div class="card">
+          <div class="sub" style="margin-top:0">Нажмите на месяц, чтобы открыть его. Чем ярче точка, тем больше привычек выполнено в тот день.</div>
+        </div>
+        <div class="months" id="months"></div>
       </div>
-      <div class="months" id="months"></div>
+      <div id="calDetail" hidden>
+        <div class="card">
+          <div class="mdhead">
+            <button class="ghost" id="mdBack">‹ Месяцы</button>
+            <div class="mdnav">
+              <button class="round sm" id="mdPrev" aria-label="Предыдущий месяц">‹</button>
+              <button class="round sm" id="mdNext" aria-label="Следующий месяц">›</button>
+            </div>
+          </div>
+          <div class="mdtitle" id="mdTitle"></div>
+          <div class="wd"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+          <div class="mdgrid" id="mdGrid"></div>
+        </div>
+        <div class="card" id="mdInfo"></div>
+      </div>
     </section>
 
     <section class="view" id="view-badges" hidden>
@@ -218,6 +254,17 @@
   let habits = [];
   let checks = {};
   const $ = (id) => document.getElementById(id);
+
+  /* ---------- Без масштабирования ---------- */
+  ["gesturestart", "gesturechange", "gestureend"].forEach((ev) =>
+    document.addEventListener(ev, (e) => e.preventDefault())
+  );
+  document.addEventListener("touchmove", (e) => {
+    if (e.scale && e.scale !== 1) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener("wheel", (e) => {
+    if (e.ctrlKey) e.preventDefault();
+  }, { passive: false });
 
   /* ---------- Настройки (хранятся на этом устройстве) ---------- */
   const prefs = { glass: true, motion: true };
@@ -319,6 +366,11 @@
     }
     return best;
   }
+  function perDayCounts() {
+    const perDay = {};
+    Object.values(checks).forEach((arr) => arr.forEach((d) => { perDay[d] = (perDay[d] || 0) + 1; }));
+    return perDay;
+  }
 
   function ring(pct, text) {
     const r = 26, c = 2 * Math.PI * r;
@@ -345,7 +397,7 @@
     return res.json();
   }
 
-  /* ---------- Отрисовка ---------- */
+  /* ---------- Главная ---------- */
   function habitCard(h, today) {
     const days = checks[h.id] || [];
     const done = days.includes(today);
@@ -424,13 +476,27 @@
     habits.forEach((h) => list.appendChild(habitCard(h, today)));
   }
 
-  function renderCal() {
+  /* ---------- Календарь ---------- */
+  let calView = null;   // { y, m } когда открыт один месяц
+  let selDay = null;
+
+  function openMonth(y, m) {
+    calView = { y, m };
+    const today = localDay();
+    selDay = today.startsWith(dayStr(y, m, 1).slice(0, 7)) ? today : null;
+    renderCal();
+  }
+  function shiftMonth(n) {
+    const d = new Date(calView.y, calView.m + n, 1);
+    openMonth(d.getFullYear(), d.getMonth());
+  }
+
+  function renderMonths() {
     const wrap = $("months");
     wrap.innerHTML = "";
     const now = new Date();
     const total = habits.length;
-    const perDay = {};
-    Object.values(checks).forEach((arr) => arr.forEach((d) => { perDay[d] = (perDay[d] || 0) + 1; }));
+    const perDay = perDayCounts();
 
     for (let back = 2; back >= 0; back--) {
       const first = new Date(now.getFullYear(), now.getMonth() - back, 1);
@@ -438,6 +504,7 @@
 
       const box = document.createElement("div");
       box.className = "card month";
+      box.onclick = () => openMonth(y, m);
       const title = document.createElement("div");
       title.className = "mtitle";
       title.textContent = first.toLocaleString("ru-RU", { month: "short" });
@@ -463,6 +530,81 @@
     }
   }
 
+  function renderMonthDetail() {
+    const { y, m } = calView;
+    const first = new Date(y, m, 1);
+    const today = localDay();
+    const total = habits.length;
+    const perDay = perDayCounts();
+
+    $("mdTitle").textContent = first.toLocaleString("ru-RU", { month: "long", year: "numeric" });
+
+    const grid = $("mdGrid");
+    grid.innerHTML = "";
+    const offset = (first.getDay() + 6) % 7;
+    for (let i = 0; i < offset; i++) {
+      const g = document.createElement("div");
+      g.className = "day gap";
+      grid.appendChild(g);
+    }
+    const count = new Date(y, m + 1, 0).getDate();
+    for (let d = 1; d <= count; d++) {
+      const ds = dayStr(y, m, d);
+      const c = perDay[ds] || 0;
+      const cell = document.createElement("div");
+      cell.className = "day";
+      if (ds === today) cell.classList.add("today");
+      if (ds > today) cell.classList.add("future");
+      if (ds === selDay) cell.classList.add("sel");
+      if (c && total) {
+        const a = Math.max(0.35, Math.min(1, c / total)) * 0.85;
+        cell.style.background = `rgba(124,108,255,${a.toFixed(2)})`;
+      }
+      cell.textContent = d;
+      cell.onclick = () => { selDay = ds; renderMonthDetail(); };
+      grid.appendChild(cell);
+    }
+
+    const info = $("mdInfo");
+    info.innerHTML = "";
+    const head = document.createElement("div");
+    head.className = "name";
+    if (!selDay) {
+      head.textContent = "Выберите день";
+      info.appendChild(head);
+      return;
+    }
+    head.textContent = new Date(selDay + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+    info.appendChild(head);
+    const done = habits.filter((h) => (checks[h.id] || []).includes(selDay));
+    if (!done.length) {
+      const p = document.createElement("div");
+      p.className = "meta";
+      p.textContent = "Отметок нет";
+      info.appendChild(p);
+    } else {
+      done.forEach((h) => {
+        const p = document.createElement("div");
+        p.className = "meta";
+        p.style.color = "#fff";
+        p.textContent = "✓ " + h.name;
+        info.appendChild(p);
+      });
+    }
+  }
+
+  function renderCal() {
+    const detail = !!calView;
+    $("calOverview").hidden = detail;
+    $("calDetail").hidden = !detail;
+    if (detail) renderMonthDetail(); else renderMonths();
+  }
+
+  $("mdBack").onclick = () => { calView = null; renderCal(); };
+  $("mdPrev").onclick = () => shiftMonth(-1);
+  $("mdNext").onclick = () => shiftMonth(1);
+
+  /* ---------- Значки ---------- */
   function renderBadges() {
     const wrap = $("badgeList");
     wrap.innerHTML = "";
