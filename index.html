@@ -1,249 +1,412 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>STREAKLY</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <style>
-    body { font-family: sans-serif; margin: 0; padding: 16px; min-height: 100vh; }
-    h1 { text-align: center; font-size: 24px; margin: 8px 0 12px; }
-    .stats { text-align: center; font-size: 14px; margin-bottom: 14px; opacity: 0.85; }
-    .row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-    input { padding: 10px; font-size: 16px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; }
-    input[type=text] { flex: 1; min-width: 120px; }
-    button { padding: 10px 14px; font-size: 15px; border: none; border-radius: 8px; background: #2481cc; color: #fff; cursor: pointer; }
-    button.ghost { background: transparent; color: inherit; border: 1px solid #888; }
-    button.done { background: #2e9e4f; }
-    button:disabled { opacity: 0.8; cursor: default; }
-    .habit { border: 1px solid #888; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
-    .habit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .actions { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; align-items: center; }
-    .meta { font-size: 13px; opacity: 0.75; margin-top: 4px; line-height: 1.5; }
-    .badge { color: #e0a800; }
-    .muted { text-align: center; opacity: 0.7; margin-top: 24px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STREAKLY</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: #000; color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 20px 16px 110px; min-height: 100vh;
+  }
+  h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.5px; margin: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 18px; }
+  .round {
+    width: 44px; height: 44px; border-radius: 50%; border: none;
+    background: #1c1c1e; color: #fff; font-size: 26px; line-height: 1; cursor: pointer;
+  }
+  .card { background: #1c1c1e; border-radius: 24px; padding: 16px; margin-bottom: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .grid2 .card {
+    margin: 0; min-height: 150px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .big { font-size: 40px; font-weight: 700; letter-spacing: -1px; }
+  .unit { font-size: 16px; color: #8e8e93; margin-left: 4px; }
+  .sub { font-size: 15px; color: #8e8e93; margin-top: 8px; }
+  .habit { display: flex; gap: 14px; align-items: flex-start; }
+  .check {
+    width: 56px; height: 56px; flex-shrink: 0; border-radius: 50%;
+    border: 2px solid #3a3a3c; background: transparent; color: #fff;
+    font-size: 22px; cursor: pointer;
+  }
+  .check.on { background: #fff; color: #000; border-color: #fff; }
+  .check:disabled { cursor: default; }
+  .info { flex: 1; min-width: 0; }
+  .name { font-size: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { font-size: 14px; color: #8e8e93; margin-top: 4px; }
+  .row2 { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+  input {
+    background: #2c2c2e; border: none; border-radius: 12px; color: #fff;
+    padding: 10px 12px; font-size: 16px; outline: none; color-scheme: dark;
+  }
+  .time { width: 112px; }
+  .addpanel { display: flex; gap: 8px; flex-wrap: wrap; }
+  .addpanel .name-in { flex: 1; min-width: 140px; }
+  .primary {
+    background: #fff; color: #000; border: none; border-radius: 12px;
+    padding: 10px 16px; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .ghost {
+    background: #2c2c2e; color: #fff; border: none; border-radius: 12px;
+    padding: 8px 12px; font-size: 14px; cursor: pointer;
+  }
+  .ghost.red { color: #ff453a; }
+  .months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .month { margin: 0; padding: 12px; }
+  .mtitle { font-size: 14px; font-weight: 600; text-align: center; }
+  .dots { display: grid; grid-template-columns: repeat(7, 6px); gap: 5px; justify-content: center; margin-top: 10px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #3a3a3c; }
+  .dot.on { background: #fff; }
+  .dot.gap { background: transparent; }
+  .bhead { display: flex; align-items: center; gap: 14px; }
+  .chips { display: flex; gap: 6px; margin-top: 12px; }
+  .chip { padding: 6px 12px; border-radius: 999px; background: #2c2c2e; color: #8e8e93; font-size: 13px; }
+  .chip.on { background: #fff; color: #000; font-weight: 600; }
+  .tabbar {
+    position: fixed; left: 16px; right: 16px; bottom: 20px;
+    background: #1c1c1e; border-radius: 26px;
+    display: flex; justify-content: space-around; padding: 10px 0;
+  }
+  .tab { background: none; border: none; color: #8e8e93; padding: 6px 20px; cursor: pointer; }
+  .tab.active { color: #fff; }
+  .tab svg {
+    width: 26px; height: 26px; display: block; fill: none;
+    stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .muted { text-align: center; color: #8e8e93; margin-top: 20px; }
+</style>
 </head>
 <body>
-  <h1>STREAKLY</h1>
-  <div class="stats" id="stats"></div>
-  <div class="row">
-    <input type="text" id="newName" placeholder="Новая привычка" maxlength="60">
-    <input type="time" id="newTime" title="Напоминание">
-    <button id="addBtn">Добавить</button>
+  <div class="top">
+    <h1>STREAKLY</h1>
+    <button class="round" id="plus">+</button>
   </div>
-  <div id="list"></div>
+
+  <div class="card addpanel" id="addPanel" hidden>
+    <input class="name-in" id="newName" placeholder="Новая привычка" maxlength="60">
+    <input class="time" id="newTime" type="time">
+    <button class="primary" id="addBtn">Добавить</button>
+  </div>
+
   <p id="status" class="muted">Загрузка...</p>
 
-  <script>
-    const FUNC_URL = "https://gpcxgasyafnaoqidbjel.supabase.co/functions/v1/habits";
-    const PUBLISHABLE_KEY = "sb_publishable_W_NO4pTe5Cld7nxp_E8taw_yLtw3Upz";
-    const POINTS_PER_CHECKIN = 10;
-    const BADGES = [{ days: 7, name: "Неделя" }, { days: 30, name: "Месяц" }];
+  <section class="view" id="view-home">
+    <div class="grid2">
+      <div class="card">
+        <div id="todayRing"></div>
+        <div class="sub">Сегодня</div>
+      </div>
+      <div class="card">
+        <div><span class="big" id="streakNum">0</span><span class="unit">дн.</span></div>
+        <div>
+          <div class="sub">Лучшая серия</div>
+          <button class="ghost" id="shareBtn" style="margin-top:10px">Поделиться</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div><span class="big" id="pointsNum">0</span><span class="unit">очков</span></div>
+      <div class="sub">Всего за всё время</div>
+    </div>
+    <div id="list"></div>
+  </section>
 
-    const tg = window.Telegram.WebApp;
-    tg.ready();
-    tg.expand();
-    const theme = tg.themeParams || {};
-    document.body.style.background = theme.bg_color || "#ffffff";
-    document.body.style.color = theme.text_color || "#000000";
+  <section class="view" id="view-cal" hidden>
+    <div class="card">
+      <div class="sub" style="margin-top:0">Отметки за три месяца. Чем ярче точка, тем больше привычек выполнено в тот день.</div>
+    </div>
+    <div class="months" id="months"></div>
+  </section>
 
-    const initData = tg.initData;
-    const list = document.getElementById("list");
-    const status = document.getElementById("status");
-    const stats = document.getElementById("stats");
+  <section class="view" id="view-badges" hidden>
+    <div id="badgeList"></div>
+  </section>
 
-    // Смещение часового пояса в минутах относительно UTC (Москва = 180)
-    const tzOffset = -new Date().getTimezoneOffset();
+  <nav class="tabbar">
+    <button class="tab active" data-view="view-home" aria-label="Главная">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+    </button>
+    <button class="tab" data-view="view-cal" aria-label="Календарь">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+    </button>
+    <button class="tab" data-view="view-badges" aria-label="Значки">
+      <svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.4 5.9.9-4.3 4.2 1 5.9L12 16.6 6.8 19.4l1-5.9-4.3-4.2 5.9-.9z"/></svg>
+    </button>
+  </nav>
 
-    function localDay(d = new Date()) {
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${d.getFullYear()}-${m}-${day}`;
+<script>
+  const FUNC_URL = "https://gpcxgasyafnaoqidbjel.supabase.co/functions/v1/habits";
+  const PUBLISHABLE_KEY = "sb_publishable_W_NO4pTe5Cld7nxp_E8taw_yLtw3Upz";
+  const APP_URL = "https://t.me/streaklly_bot/streakly";
+  const POINTS = 10;
+
+  const tg = window.Telegram.WebApp;
+  tg.ready();
+  tg.expand();
+  const initData = tg.initData;
+  const tzOffset = -new Date().getTimezoneOffset();
+
+  let habits = [];
+  let checks = {};
+
+  const $ = (id) => document.getElementById(id);
+
+  function dayStr(y, m, d) {
+    return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  function localDay(d = new Date()) {
+    return dayStr(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  function shiftDay(s, n) {
+    const d = new Date(s + "T12:00:00");
+    d.setDate(d.getDate() + n);
+    return localDay(d);
+  }
+  function currentStreak(days) {
+    const set = new Set(days);
+    let cur = localDay();
+    if (!set.has(cur)) cur = shiftDay(cur, -1);
+    let n = 0;
+    while (set.has(cur)) { n++; cur = shiftDay(cur, -1); }
+    return n;
+  }
+  function bestStreak(days) {
+    const sorted = [...new Set(days)].sort();
+    let best = 0, run = 0, prev = null;
+    for (const d of sorted) {
+      run = prev && shiftDay(prev, 1) === d ? run + 1 : 1;
+      best = Math.max(best, run);
+      prev = d;
     }
+    return best;
+  }
 
-    function shiftDay(dayStr, n) {
-      const d = new Date(dayStr + "T12:00:00");
-      d.setDate(d.getDate() + n);
-      return localDay(d);
-    }
+  function ring(pct, text) {
+    const r = 26, c = 2 * Math.PI * r;
+    const off = c * (1 - Math.min(Math.max(pct, 0), 1));
+    return `<svg width="64" height="64" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="${r}" fill="none" stroke="#2c2c2e" stroke-width="6"/>
+      <circle cx="32" cy="32" r="${r}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"
+        stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 32 32)"/>
+      <text x="32" y="37" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">${text}</text>
+    </svg>`;
+  }
 
-    function currentStreak(days) {
-      const set = new Set(days);
-      let cur = localDay();
-      if (!set.has(cur)) cur = shiftDay(cur, -1);
-      let count = 0;
-      while (set.has(cur)) {
-        count++;
-        cur = shiftDay(cur, -1);
-      }
-      return count;
-    }
+  async function api(action, extra = {}) {
+    const res = await fetch(FUNC_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": PUBLISHABLE_KEY,
+        "Authorization": "Bearer " + PUBLISHABLE_KEY,
+      },
+      body: JSON.stringify({ action, initData, tzOffset, ...extra }),
+    });
+    if (!res.ok) throw new Error("status " + res.status);
+    return res.json();
+  }
 
-    function bestStreak(days) {
-      const sorted = [...new Set(days)].sort();
-      let best = 0, run = 0, prev = null;
-      for (const d of sorted) {
-        run = prev && shiftDay(d, 1) === prev ? run + 1 : 1;
-        best = Math.max(best, run);
-        prev = d;
-      }
-      return best;
-    }
+  function habitCard(h, today) {
+    const days = checks[h.id] || [];
+    const done = days.includes(today);
 
-    async function api(action, extra = {}) {
-      const res = await fetch(FUNC_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "apikey": PUBLISHABLE_KEY,
-          "Authorization": "Bearer " + PUBLISHABLE_KEY,
-        },
-        body: JSON.stringify({ action, initData, tzOffset, ...extra }),
-      });
-      if (!res.ok) throw new Error("status " + res.status);
-      return res.json();
-    }
+    const card = document.createElement("div");
+    card.className = "card habit";
 
-    function render(habits, checkinsByHabit) {
-      list.innerHTML = "";
-      const today = localDay();
-
-      let totalCheckins = 0;
-      habits.forEach((h) => { totalCheckins += (checkinsByHabit[h.id] || []).length; });
-      stats.textContent = "Очки: " + totalCheckins * POINTS_PER_CHECKIN;
-
-      if (habits.length === 0) {
-        status.style.display = "block";
-        status.textContent = "Добавьте первую привычку";
-        return;
-      }
-      status.style.display = "none";
-
-      habits.forEach((h) => {
-        const days = checkinsByHabit[h.id] || [];
-        const doneToday = days.includes(today);
-        const streak = currentStreak(days);
-        const best = bestStreak(days);
-
-        const el = document.createElement("div");
-        el.className = "habit";
-
-        const head = document.createElement("div");
-        head.className = "habit-head";
-        const name = document.createElement("strong");
-        name.textContent = h.name;
-        const del = document.createElement("button");
-        del.className = "ghost";
-        del.textContent = "✕";
-        head.append(name, del);
-
-        const actions = document.createElement("div");
-        actions.className = "actions";
-
-        const check = document.createElement("button");
-        check.textContent = doneToday ? "Выполнено ✓" : "Отметить";
-        if (doneToday) {
-          check.className = "done";
-          check.disabled = true;
-        }
-        actions.appendChild(check);
-
-        const timeInput = document.createElement("input");
-        timeInput.type = "time";
-        timeInput.title = "Напоминание";
-        timeInput.value = h.remind_at ? h.remind_at.slice(0, 5) : "";
-        actions.appendChild(timeInput);
-
-        if (streak > 0) {
-          const share = document.createElement("button");
-          share.className = "ghost";
-          share.textContent = "Поделиться";
-          share.onclick = () => {
-            const text = "Серия: " + streak + " дн. в STREAKLY";
-            tg.openTelegramLink(
-              "https://t.me/share/url?url=" +
-              encodeURIComponent("https://t.me/streaklly_bot/streakly") +
-              "&text=" + encodeURIComponent(text)
-            );
-          };
-          actions.appendChild(share);
-        }
-
-        const meta = document.createElement("div");
-        meta.className = "meta";
-        meta.textContent = "Серия: " + streak + " дн. · Отметок всего: " + days.length;
-        el.append(head, actions, meta);
-
-        const earned = BADGES.filter((b) => best >= b.days);
-        if (earned.length) {
-          const badges = document.createElement("div");
-          badges.className = "meta badge";
-          badges.textContent = "Значки: " + earned.map((b) => b.name).join(", ");
-          el.appendChild(badges);
-        }
-
-        const next = BADGES.find((b) => streak < b.days);
-        if (next && days.length > 0) {
-          const hint = document.createElement("div");
-          hint.className = "meta";
-          hint.textContent = "До значка «" + next.name + "»: " + (next.days - streak) + " дн.";
-          el.appendChild(hint);
-        }
-
-        if (streak === 0 && days.length > 0) {
-          const lost = document.createElement("div");
-          lost.className = "meta";
-          lost.textContent = "Серия прервалась. Начните новую сегодня.";
-          el.appendChild(lost);
-        }
-
-        check.onclick = async () => {
-          check.disabled = true;
-          await api("checkin", { id: h.id, day: today });
-          load();
-        };
-        timeInput.onchange = async () => {
-          await api("setRemind", { id: h.id, remind_at: timeInput.value || null });
-          load();
-        };
-        del.onclick = async () => {
-          if (!confirm("Удалить привычку «" + h.name + "»?")) return;
-          await api("delete", { id: h.id });
-          load();
-        };
-
-        list.appendChild(el);
-      });
-    }
-
-    async function load() {
-      try {
-        const habits = await api("list");
-        const checkins = await api("checkins");
-        render(habits || [], checkins || {});
-      } catch (e) {
-        status.style.display = "block";
-        status.textContent = "Не удалось загрузить данные";
-      }
-    }
-
-    document.getElementById("addBtn").onclick = async () => {
-      const nameInput = document.getElementById("newName");
-      const timeInput = document.getElementById("newTime");
-      const name = nameInput.value.trim();
-      if (!name) return;
-      await api("add", { name, remind_at: timeInput.value || null });
-      nameInput.value = "";
-      timeInput.value = "";
-      load();
+    const btn = document.createElement("button");
+    btn.className = "check" + (done ? " on" : "");
+    btn.textContent = done ? "✓" : "";
+    btn.disabled = done;
+    btn.onclick = async () => {
+      btn.disabled = true;
+      if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+      await api("checkin", { id: h.id, day: today });
+      await load();
     };
 
-    if (!initData) {
-      status.textContent = "Откройте приложение из Telegram";
-    } else {
-      load();
+    const info = document.createElement("div");
+    info.className = "info";
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = h.name;
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = `Серия ${currentStreak(days)} дн. · всего ${days.length}`;
+
+    const row = document.createElement("div");
+    row.className = "row2";
+    const time = document.createElement("input");
+    time.type = "time";
+    time.className = "time";
+    time.value = h.remind_at ? h.remind_at.slice(0, 5) : "";
+    time.onchange = async () => {
+      await api("setRemind", { id: h.id, remind_at: time.value || null });
+      await load();
+    };
+    const del = document.createElement("button");
+    del.className = "ghost red";
+    del.textContent = "Удалить";
+    del.onclick = async () => {
+      if (!confirm(`Удалить «${h.name}»?`)) return;
+      await api("delete", { id: h.id });
+      await load();
+    };
+
+    row.append(time, del);
+    info.append(name, meta, row);
+    card.append(btn, info);
+    return card;
+  }
+
+  function renderHome() {
+    const today = localDay();
+    const total = habits.length;
+    const doneToday = habits.filter((h) => (checks[h.id] || []).includes(today)).length;
+    const points = Object.values(checks).reduce((s, a) => s + a.length, 0) * POINTS;
+    const best = habits.reduce((m, h) => Math.max(m, currentStreak(checks[h.id] || [])), 0);
+
+    $("todayRing").innerHTML = ring(total ? doneToday / total : 0, doneToday + "/" + total);
+    $("streakNum").textContent = best;
+    $("pointsNum").textContent = points;
+    $("shareBtn").onclick = () => {
+      const text = `Серия ${best} дн. в STREAKLY`;
+      tg.openTelegramLink(
+        "https://t.me/share/url?url=" + encodeURIComponent(APP_URL) + "&text=" + encodeURIComponent(text)
+      );
+    };
+
+    const list = $("list");
+    list.innerHTML = "";
+    if (!total) {
+      list.innerHTML = '<p class="muted">Добавьте первую привычку кнопкой +</p>';
+      return;
     }
-  </script>
+    habits.forEach((h) => list.appendChild(habitCard(h, today)));
+  }
+
+  function renderCal() {
+    const wrap = $("months");
+    wrap.innerHTML = "";
+    const now = new Date();
+    const total = habits.length;
+    const perDay = {};
+    Object.values(checks).forEach((arr) => arr.forEach((d) => { perDay[d] = (perDay[d] || 0) + 1; }));
+
+    for (let back = 2; back >= 0; back--) {
+      const first = new Date(now.getFullYear(), now.getMonth() - back, 1);
+      const y = first.getFullYear(), m = first.getMonth();
+
+      const box = document.createElement("div");
+      box.className = "card month";
+      const title = document.createElement("div");
+      title.className = "mtitle";
+      title.textContent = first.toLocaleString("ru-RU", { month: "short" });
+      const grid = document.createElement("div");
+      grid.className = "dots";
+
+      const offset = (first.getDay() + 6) % 7;
+      for (let i = 0; i < offset; i++) {
+        const g = document.createElement("span");
+        g.className = "dot gap";
+        grid.appendChild(g);
+      }
+      const count = new Date(y, m + 1, 0).getDate();
+      for (let d = 1; d <= count; d++) {
+        const c = perDay[dayStr(y, m, d)] || 0;
+        const dot = document.createElement("span");
+        dot.className = "dot" + (c ? " on" : "");
+        if (c && total) dot.style.opacity = Math.max(0.3, c / total);
+        grid.appendChild(dot);
+      }
+      box.append(title, grid);
+      wrap.appendChild(box);
+    }
+  }
+
+  function renderBadges() {
+    const wrap = $("badgeList");
+    wrap.innerHTML = "";
+    if (!habits.length) {
+      wrap.innerHTML = '<p class="muted">Значки появятся, когда добавите привычку</p>';
+      return;
+    }
+    habits.forEach((h) => {
+      const best = bestStreak(checks[h.id] || []);
+
+      const card = document.createElement("div");
+      card.className = "card";
+      const head = document.createElement("div");
+      head.className = "bhead";
+      const ringBox = document.createElement("div");
+      ringBox.innerHTML = ring(best / 30, String(best));
+      const info = document.createElement("div");
+      info.style.minWidth = "0";
+      const name = document.createElement("div");
+      name.className = "name";
+      name.textContent = h.name;
+      const sub = document.createElement("div");
+      sub.className = "meta";
+      sub.textContent = "Лучшая серия: " + best + " дн.";
+      info.append(name, sub);
+
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      [{ d: 7, t: "Неделя" }, { d: 30, t: "Месяц" }].forEach((b) => {
+        const c = document.createElement("span");
+        c.className = "chip" + (best >= b.d ? " on" : "");
+        c.textContent = b.t;
+        chips.appendChild(c);
+      });
+
+      head.append(ringBox, info);
+      card.append(head, chips);
+      wrap.appendChild(card);
+    });
+  }
+
+  async function load() {
+    try {
+      habits = (await api("list")) || [];
+      checks = (await api("checkins")) || {};
+      $("status").hidden = true;
+      renderHome();
+      renderCal();
+      renderBadges();
+    } catch (e) {
+      $("status").hidden = false;
+      $("status").textContent = "Не удалось загрузить данные";
+    }
+  }
+
+  $("plus").onclick = () => { $("addPanel").hidden = !$("addPanel").hidden; };
+
+  $("addBtn").onclick = async () => {
+    const name = $("newName").value.trim();
+    if (!name) return;
+    await api("add", { name, remind_at: $("newTime").value || null });
+    $("newName").value = "";
+    $("newTime").value = "";
+    $("addPanel").hidden = true;
+    await load();
+  };
+
+  document.querySelectorAll(".tab").forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
+      document.querySelectorAll(".view").forEach((v) => { v.hidden = v.id !== b.dataset.view; });
+    };
+  });
+
+  if (!initData) {
+    $("status").textContent = "Откройте приложение из Telegram";
+  } else {
+    load();
+  }
+</script>
 </body>
 </html>
