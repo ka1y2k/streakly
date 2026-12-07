@@ -5,11 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>STREAKLY</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 16px; min-height: 100vh; }
+    h1 { text-align: center; font-size: 24px; margin: 8px 0 16px; }
+    .row { display: flex; gap: 8px; margin-bottom: 12px; }
+    input { flex: 1; padding: 10px; font-size: 16px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; }
+    button { padding: 10px 14px; font-size: 15px; border: none; border-radius: 8px; background: #2481cc; color: #fff; cursor: pointer; }
+    button.ghost { background: transparent; color: inherit; border: 1px solid #888; }
+    .habit { border: 1px solid #888; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .habit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .meta { font-size: 13px; opacity: 0.7; margin-top: 6px; }
+    .done { background: #2e9e4f; }
+    .muted { text-align: center; opacity: 0.7; margin-top: 24px; }
+  </style>
 </head>
-<body style="font-family: sans-serif; text-align: center; padding: 40px; margin: 0; min-height: 100vh;">
-  <h1 id="title">STREAKLY</h1>
-  <p id="hello">Загрузка...</p>
+<body>
+  <h1>STREAKLY</h1>
+  <div class="row">
+    <input id="newName" placeholder="Новая привычка" maxlength="60">
+    <button id="addBtn">Добавить</button>
+  </div>
+  <div id="list"></div>
+  <p id="status" class="muted">Загрузка...</p>
+
   <script>
+    const FUNC_URL = "https://gpcxgasyafnaoqidbjel.supabase.co/functions/v1/habits";
+    const PUBLISHABLE_KEY = "sb_publishable_W_NO4pTe5Cld7nxp_E8taw_yLtw3Upz";
+
     const tg = window.Telegram.WebApp;
     tg.ready();
     tg.expand();
@@ -18,9 +40,106 @@
     document.body.style.background = theme.bg_color || "#ffffff";
     document.body.style.color = theme.text_color || "#000000";
 
-    const user = tg.initDataUnsafe.user;
-    document.getElementById("hello").textContent =
-      user ? "Привет, " + user.first_name + "!" : "Откройте приложение из Telegram";
+    const initData = tg.initData;
+    const status = document.getElementById("status");
+    const list = document.getElementById("list");
+
+    async function api(action, extra = {}) {
+      const res = await fetch(FUNC_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": PUBLISHABLE_KEY,
+          "Authorization": "Bearer " + PUBLISHABLE_KEY,
+        },
+        body: JSON.stringify({ action, initData, ...extra }),
+      });
+      if (!res.ok) throw new Error("status " + res.status);
+      return res.json();
+    }
+
+    // Серия: сколько дней подряд, включая сегодня или вчера
+    function streakFrom(days) {
+      const set = new Set(days);
+      const d = new Date();
+      let count = 0;
+      const key = (x) => x.toISOString().slice(0, 10);
+      if (!set.has(key(d))) d.setDate(d.getDate() - 1);
+      while (set.has(key(d))) {
+        count++;
+        d.setDate(d.getDate() - 1);
+      }
+      return count;
+    }
+
+    function render(habits, checkinsByHabit) {
+      list.innerHTML = "";
+      if (!habits || habits.length === 0) {
+        status.textContent = "Добавьте первую привычку";
+        status.style.display = "block";
+        return;
+      }
+      status.style.display = "none";
+      const today = new Date().toISOString().slice(0, 10);
+
+      habits.forEach((h) => {
+        const days = checkinsByHabit[h.id] || [];
+        const doneToday = days.includes(today);
+        const streak = streakFrom(days);
+
+        const el = document.createElement("div");
+        el.className = "habit";
+        el.innerHTML = `
+          <div class="habit-head">
+            <strong></strong>
+            <button class="ghost" data-del>✕</button>
+          </div>
+          <div class="row" style="margin: 8px 0 0;">
+            <button class="${doneToday ? "done" : ""}" data-check ${doneToday ? "disabled" : ""}>
+              ${doneToday ? "Выполнено ✓" : "Отметить"}
+            </button>
+          </div>
+          <div class="meta">Серия: ${streak} дн. · Отметок всего: ${days.length}</div>
+        `;
+        el.querySelector("strong").textContent = h.name;
+        el.querySelector("[data-check]").onclick = async () => {
+          await api("checkin", { id: h.id });
+          load();
+        };
+        el.querySelector("[data-del]").onclick = async () => {
+          if (!confirm("Удалить привычку «" + h.name + "»?")) return;
+          await api("delete", { id: h.id });
+          load();
+        };
+        list.appendChild(el);
+      });
+    }
+
+    async function load() {
+      try {
+        const habits = await api("list");
+        const checkins = await api("checkins");
+        render(habits || [], checkins || {});
+      } catch (e) {
+        status.style.display = "block";
+        status.textContent = "Не удалось загрузить данные";
+      }
+    }
+
+    document.getElementById("addBtn").onclick = async () => {
+      const input = document.getElementById("newName");
+      const name = input.value.trim();
+      if (!name) return;
+      await api("add", { name });
+      input.value = "";
+      load();
+    };
+
+    if (!initData) {
+      status.textContent = "Откройте приложение из Telegram";
+    } else {
+      load();
+    }
   </script>
 </body>
 </html>
