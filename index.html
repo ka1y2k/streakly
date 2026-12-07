@@ -7,20 +7,25 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     body { font-family: sans-serif; margin: 0; padding: 16px; min-height: 100vh; }
-    h1 { text-align: center; font-size: 24px; margin: 8px 0 16px; }
+    h1 { text-align: center; font-size: 24px; margin: 8px 0 12px; }
+    .stats { text-align: center; font-size: 14px; margin-bottom: 14px; opacity: 0.85; }
     .row { display: flex; gap: 8px; margin-bottom: 12px; }
     input { flex: 1; padding: 10px; font-size: 16px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; }
     button { padding: 10px 14px; font-size: 15px; border: none; border-radius: 8px; background: #2481cc; color: #fff; cursor: pointer; }
     button.ghost { background: transparent; color: inherit; border: 1px solid #888; }
+    button.done { background: #2e9e4f; }
+    button:disabled { opacity: 0.8; cursor: default; }
     .habit { border: 1px solid #888; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
     .habit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .meta { font-size: 13px; opacity: 0.7; margin-top: 6px; }
-    .done { background: #2e9e4f; }
+    .actions { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+    .meta { font-size: 13px; opacity: 0.75; margin-top: 4px; line-height: 1.5; }
+    .badge { color: #e0a800; }
     .muted { text-align: center; opacity: 0.7; margin-top: 24px; }
   </style>
 </head>
 <body>
   <h1>STREAKLY</h1>
+  <div class="stats" id="stats"></div>
   <div class="row">
     <input id="newName" placeholder="Новая привычка" maxlength="60">
     <button id="addBtn">Добавить</button>
@@ -31,18 +36,61 @@
   <script>
     const FUNC_URL = "https://gpcxgasyafnaoqidbjel.supabase.co/functions/v1/habits";
     const PUBLISHABLE_KEY = "sb_publishable_W_NO4pTe5Cld7nxp_E8taw_yLtw3Upz";
+    const POINTS_PER_CHECKIN = 10;
+    const BADGES = [
+      { days: 7, name: "Неделя" },
+      { days: 30, name: "Месяц" },
+    ];
 
     const tg = window.Telegram.WebApp;
     tg.ready();
     tg.expand();
-
     const theme = tg.themeParams || {};
     document.body.style.background = theme.bg_color || "#ffffff";
     document.body.style.color = theme.text_color || "#000000";
 
     const initData = tg.initData;
-    const status = document.getElementById("status");
     const list = document.getElementById("list");
+    const status = document.getElementById("status");
+    const stats = document.getElementById("stats");
+
+    // Дата по местному времени пользователя, формат YYYY-MM-DD
+    function localDay(d = new Date()) {
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${d.getFullYear()}-${m}-${day}`;
+    }
+
+    function shiftDay(dayStr, n) {
+      const d = new Date(dayStr + "T12:00:00");
+      d.setDate(d.getDate() + n);
+      return localDay(d);
+    }
+
+    // Текущая серия: если сегодня ещё не отмечено, считаем от вчера
+    function currentStreak(days) {
+      const set = new Set(days);
+      let cur = localDay();
+      if (!set.has(cur)) cur = shiftDay(cur, -1);
+      let count = 0;
+      while (set.has(cur)) {
+        count++;
+        cur = shiftDay(cur, -1);
+      }
+      return count;
+    }
+
+    // Лучшая серия за всё время (нужна для значков)
+    function bestStreak(days) {
+      const sorted = [...new Set(days)].sort();
+      let best = 0, run = 0, prev = null;
+      for (const d of sorted) {
+        run = prev && shiftDay(d, 1) === prev ? run + 1 : 1;
+        best = Math.max(best, run);
+        prev = d;
+      }
+      return best;
+    }
 
     async function api(action, extra = {}) {
       const res = await fetch(FUNC_URL, {
@@ -58,59 +106,106 @@
       return res.json();
     }
 
-    // Серия: сколько дней подряд, включая сегодня или вчера
-    function streakFrom(days) {
-      const set = new Set(days);
-      const d = new Date();
-      let count = 0;
-      const key = (x) => x.toISOString().slice(0, 10);
-      if (!set.has(key(d))) d.setDate(d.getDate() - 1);
-      while (set.has(key(d))) {
-        count++;
-        d.setDate(d.getDate() - 1);
-      }
-      return count;
-    }
-
     function render(habits, checkinsByHabit) {
       list.innerHTML = "";
-      if (!habits || habits.length === 0) {
-        status.textContent = "Добавьте первую привычку";
+      const today = localDay();
+
+      let totalCheckins = 0;
+      habits.forEach((h) => { totalCheckins += (checkinsByHabit[h.id] || []).length; });
+      stats.textContent = "Очки: " + totalCheckins * POINTS_PER_CHECKIN;
+
+      if (habits.length === 0) {
         status.style.display = "block";
+        status.textContent = "Добавьте первую привычку";
         return;
       }
       status.style.display = "none";
-      const today = new Date().toISOString().slice(0, 10);
 
       habits.forEach((h) => {
         const days = checkinsByHabit[h.id] || [];
         const doneToday = days.includes(today);
-        const streak = streakFrom(days);
+        const streak = currentStreak(days);
+        const best = bestStreak(days);
 
         const el = document.createElement("div");
         el.className = "habit";
-        el.innerHTML = `
-          <div class="habit-head">
-            <strong></strong>
-            <button class="ghost" data-del>✕</button>
-          </div>
-          <div class="row" style="margin: 8px 0 0;">
-            <button class="${doneToday ? "done" : ""}" data-check ${doneToday ? "disabled" : ""}>
-              ${doneToday ? "Выполнено ✓" : "Отметить"}
-            </button>
-          </div>
-          <div class="meta">Серия: ${streak} дн. · Отметок всего: ${days.length}</div>
-        `;
-        el.querySelector("strong").textContent = h.name;
-        el.querySelector("[data-check]").onclick = async () => {
-          await api("checkin", { id: h.id });
+
+        const head = document.createElement("div");
+        head.className = "habit-head";
+        const name = document.createElement("strong");
+        name.textContent = h.name;
+        const del = document.createElement("button");
+        del.className = "ghost";
+        del.textContent = "✕";
+        head.append(name, del);
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        const check = document.createElement("button");
+        check.textContent = doneToday ? "Выполнено ✓" : "Отметить";
+        if (doneToday) {
+          check.className = "done";
+          check.disabled = true;
+        }
+        actions.appendChild(check);
+
+        if (streak > 0) {
+          const share = document.createElement("button");
+          share.className = "ghost";
+          share.textContent = "Поделиться";
+          share.onclick = () => {
+            const text = "Серия: " + streak + " дн. в STREAKLY";
+            tg.openTelegramLink(
+              "https://t.me/share/url?url=" +
+              encodeURIComponent("https://t.me/streaklly_bot/streakly") +
+              "&text=" + encodeURIComponent(text)
+            );
+          };
+          actions.appendChild(share);
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = "Серия: " + streak + " дн. · Отметок всего: " + days.length;
+        el.append(head, actions, meta);
+
+        // Полученные значки (по лучшей серии)
+        const earned = BADGES.filter((b) => best >= b.days);
+        if (earned.length) {
+          const badges = document.createElement("div");
+          badges.className = "meta badge";
+          badges.textContent = "Значки: " + earned.map((b) => b.name).join(", ");
+          el.appendChild(badges);
+        }
+
+        // Подсказка до следующего значка
+        const next = BADGES.find((b) => streak < b.days);
+        if (next && days.length > 0) {
+          const hint = document.createElement("div");
+          hint.className = "meta";
+          hint.textContent = "До значка «" + next.name + "»: " + (next.days - streak) + " дн.";
+          el.appendChild(hint);
+        }
+
+        // Нейтральный текст вместо упрёка
+        if (streak === 0 && days.length > 0) {
+          const lost = document.createElement("div");
+          lost.className = "meta";
+          lost.textContent = "Серия прервалась. Начните новую сегодня.";
+          el.appendChild(lost);
+        }
+
+        check.onclick = async () => {
+          check.disabled = true;
+          await api("checkin", { id: h.id, day: today });
           load();
         };
-        el.querySelector("[data-del]").onclick = async () => {
+        del.onclick = async () => {
           if (!confirm("Удалить привычку «" + h.name + "»?")) return;
           await api("delete", { id: h.id });
           load();
         };
+
         list.appendChild(el);
       });
     }
