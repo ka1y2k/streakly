@@ -36,6 +36,7 @@
     display: flex; align-items: center; justify-content: center;
   }
   .round.sm { width: 36px; height: 36px; font-size: 22px; }
+  .round:disabled { opacity: .35; cursor: default; }
   .round svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   .card { position: relative; overflow: hidden; background: #1c1c1e; border-radius: 24px; padding: 16px; margin-bottom: 12px; }
@@ -75,6 +76,7 @@
   .dot { width: 6px; height: 6px; border-radius: 50%; background: #3a3a3c; }
   .dot.on { background: #fff; }
   .dot.gap { background: transparent; }
+  .dot.rem { box-shadow: 0 0 0 1.5px #8f7bff; }
 
   /* Календарь: месяц крупно */
   .mdhead { display: flex; justify-content: space-between; align-items: center; }
@@ -83,14 +85,27 @@
   .wd { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: 12px; color: #8e8e93; }
   .mdgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 6px; }
   .day {
-    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
     border-radius: 12px; background: rgba(255,255,255,.06); font-size: 15px; cursor: pointer;
     border: 1px solid transparent;
   }
   .day.gap { background: transparent; cursor: default; }
-  .day.future { color: #5a5a5f; }
+  .day.past { color: #6b6b70; }
   .day.today { border-color: #fff; }
   .day.sel { outline: 2px solid #8f7bff; outline-offset: 1px; }
+  .day.rem::after {
+    content: ""; position: absolute; bottom: 5px; left: 50%; margin-left: -2px;
+    width: 4px; height: 4px; border-radius: 50%; background: #fff;
+  }
+
+  /* Напоминания на день */
+  .remitem { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; }
+  .remtext { font-size: 15px; min-width: 0; word-break: break-word; }
+  .remtext small { color: #8e8e93; }
+  .remform { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .remform .name-in { flex: 1; min-width: 140px; }
+  .chiprow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .sep { border-top: 1px solid rgba(255,255,255,.1); margin-top: 14px; padding-top: 12px; }
 
   .bhead { display: flex; align-items: center; gap: 14px; }
   .chips { display: flex; gap: 6px; margin-top: 12px; }
@@ -201,9 +216,10 @@
     <section class="view" id="view-cal" hidden>
       <div id="calOverview">
         <div class="card">
-          <div class="sub" style="margin-top:0">Нажмите на месяц, чтобы открыть его. Чем ярче точка, тем больше привычек выполнено в тот день.</div>
+          <div class="sub" style="margin-top:0">Нажмите на месяц, затем на день, чтобы поставить напоминание. Точка на дне значит, что напоминание уже есть.</div>
         </div>
         <div class="months" id="months"></div>
+        <button class="ghost" id="moreMonths" style="width:100%;margin-top:12px">Показать ещё 12 месяцев</button>
       </div>
       <div id="calDetail" hidden>
         <div class="card">
@@ -253,6 +269,7 @@
 
   let habits = [];
   let checks = {};
+  let remMap = {};      // напоминания по дням: { "2026-12-10": [...] }
   const $ = (id) => document.getElementById(id);
 
   /* ---------- Без масштабирования ---------- */
@@ -477,8 +494,9 @@
   }
 
   /* ---------- Календарь ---------- */
-  let calView = null;   // { y, m } когда открыт один месяц
+  let calView = null;     // { y, m } когда открыт один месяц
   let selDay = null;
+  let monthsShown = 12;   // сколько месяцев показано в обзоре, начиная с текущего
 
   function openMonth(y, m) {
     calView = { y, m };
@@ -487,7 +505,10 @@
     renderCal();
   }
   function shiftMonth(n) {
+    const now = new Date();
     const d = new Date(calView.y, calView.m + n, 1);
+    // Раньше текущего месяца не показываем
+    if (d.getFullYear() * 12 + d.getMonth() < now.getFullYear() * 12 + now.getMonth()) return;
     openMonth(d.getFullYear(), d.getMonth());
   }
 
@@ -498,8 +519,8 @@
     const total = habits.length;
     const perDay = perDayCounts();
 
-    for (let back = 2; back >= 0; back--) {
-      const first = new Date(now.getFullYear(), now.getMonth() - back, 1);
+    for (let i = 0; i < monthsShown; i++) {
+      const first = new Date(now.getFullYear(), now.getMonth() + i, 1);
       const y = first.getFullYear(), m = first.getMonth();
 
       const box = document.createElement("div");
@@ -507,21 +528,23 @@
       box.onclick = () => openMonth(y, m);
       const title = document.createElement("div");
       title.className = "mtitle";
-      title.textContent = first.toLocaleString("ru-RU", { month: "short" });
+      title.textContent = first.toLocaleString("ru-RU", { month: "short" }) +
+        (y !== now.getFullYear() ? " ’" + String(y).slice(2) : "");
       const grid = document.createElement("div");
       grid.className = "dots";
 
       const offset = (first.getDay() + 6) % 7;
-      for (let i = 0; i < offset; i++) {
+      for (let k = 0; k < offset; k++) {
         const g = document.createElement("span");
         g.className = "dot gap";
         grid.appendChild(g);
       }
       const count = new Date(y, m + 1, 0).getDate();
       for (let d = 1; d <= count; d++) {
-        const c = perDay[dayStr(y, m, d)] || 0;
+        const ds = dayStr(y, m, d);
+        const c = perDay[ds] || 0;
         const dot = document.createElement("span");
-        dot.className = "dot" + (c ? " on" : "");
+        dot.className = "dot" + (c ? " on" : "") + (remMap[ds] ? " rem" : "");
         if (c && total) dot.style.opacity = Math.max(0.3, c / total);
         grid.appendChild(dot);
       }
@@ -530,14 +553,139 @@
     }
   }
 
+  function renderDayInfo(today) {
+    const info = $("mdInfo");
+    info.innerHTML = "";
+
+    const head = document.createElement("div");
+    head.className = "name";
+    if (!selDay) {
+      head.textContent = "Выберите день";
+      info.appendChild(head);
+      return;
+    }
+    head.textContent = new Date(selDay + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+    info.appendChild(head);
+
+    // Выполненные привычки
+    const done = habits.filter((h) => (checks[h.id] || []).includes(selDay));
+    if (done.length) {
+      done.forEach((h) => {
+        const p = document.createElement("div");
+        p.className = "meta";
+        p.style.color = "#fff";
+        p.textContent = "✓ " + h.name;
+        info.appendChild(p);
+      });
+    } else if (selDay <= today) {
+      const p = document.createElement("div");
+      p.className = "meta";
+      p.textContent = "Отметок нет";
+      info.appendChild(p);
+    }
+
+    // Напоминания на этот день
+    const sep = document.createElement("div");
+    sep.className = "sep";
+    const t = document.createElement("div");
+    t.className = "meta";
+    t.style.marginTop = "0";
+    t.textContent = "Напоминания";
+    sep.appendChild(t);
+
+    (remMap[selDay] || []).forEach((r) => {
+      const row = document.createElement("div");
+      row.className = "remitem";
+      const label = document.createElement("div");
+      label.className = "remtext";
+      label.textContent = String(r.remind_at).slice(0, 5) + "  " + r.text;
+      if (r.sent) {
+        const s = document.createElement("small");
+        s.textContent = "  · отправлено";
+        label.appendChild(s);
+      }
+      const del = document.createElement("button");
+      del.className = "ghost red";
+      del.textContent = "✕";
+      del.onclick = async () => {
+        try { await api("remDelete", { id: r.id }); } catch (e) {}
+        await load();
+      };
+      row.append(label, del);
+      sep.appendChild(row);
+    });
+
+    if (selDay < today) {
+      const p = document.createElement("div");
+      p.className = "meta";
+      p.textContent = "На прошедший день напоминание поставить нельзя";
+      sep.appendChild(p);
+      info.appendChild(sep);
+      return;
+    }
+
+    // Форма нового напоминания
+    const form = document.createElement("div");
+    form.className = "remform";
+    const txt = document.createElement("input");
+    txt.type = "text";
+    txt.className = "name-in";
+    txt.placeholder = "Что напомнить";
+    txt.maxLength = 100;
+    const tm = document.createElement("input");
+    tm.type = "time";
+    tm.className = "time";
+    const add = document.createElement("button");
+    add.className = "primary";
+    add.textContent = "Поставить";
+    form.append(txt, tm, add);
+    sep.appendChild(form);
+
+    if (habits.length) {
+      const chips = document.createElement("div");
+      chips.className = "chiprow";
+      habits.forEach((h) => {
+        const c = document.createElement("button");
+        c.className = "ghost";
+        c.textContent = h.name;
+        c.onclick = () => { txt.value = h.name; };
+        chips.appendChild(c);
+      });
+      sep.appendChild(chips);
+    }
+
+    add.onclick = async () => {
+      const text = txt.value.trim();
+      if (!text || !tm.value) { alert("Укажите, что напомнить, и время"); return; }
+      if (selDay === today) {
+        const n = new Date();
+        const cur = String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0");
+        if (tm.value <= cur) { alert("Это время уже прошло"); return; }
+      }
+      add.disabled = true;
+      try {
+        const r = await api("remAdd", { day: selDay, remind_at: tm.value, text });
+        if (!r || !r.id) throw new Error("not saved");
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+      } catch (e) {
+        alert("Не удалось сохранить напоминание");
+      }
+      await load();
+    };
+
+    info.appendChild(sep);
+  }
+
   function renderMonthDetail() {
     const { y, m } = calView;
     const first = new Date(y, m, 1);
+    const now = new Date();
     const today = localDay();
     const total = habits.length;
     const perDay = perDayCounts();
 
     $("mdTitle").textContent = first.toLocaleString("ru-RU", { month: "long", year: "numeric" });
+    $("mdPrev").disabled = (y === now.getFullYear() && m === now.getMonth());
 
     const grid = $("mdGrid");
     grid.innerHTML = "";
@@ -554,8 +702,9 @@
       const cell = document.createElement("div");
       cell.className = "day";
       if (ds === today) cell.classList.add("today");
-      if (ds > today) cell.classList.add("future");
+      if (ds < today) cell.classList.add("past");
       if (ds === selDay) cell.classList.add("sel");
+      if (remMap[ds]) cell.classList.add("rem");
       if (c && total) {
         const a = Math.max(0.35, Math.min(1, c / total)) * 0.85;
         cell.style.background = `rgba(124,108,255,${a.toFixed(2)})`;
@@ -565,32 +714,7 @@
       grid.appendChild(cell);
     }
 
-    const info = $("mdInfo");
-    info.innerHTML = "";
-    const head = document.createElement("div");
-    head.className = "name";
-    if (!selDay) {
-      head.textContent = "Выберите день";
-      info.appendChild(head);
-      return;
-    }
-    head.textContent = new Date(selDay + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
-    info.appendChild(head);
-    const done = habits.filter((h) => (checks[h.id] || []).includes(selDay));
-    if (!done.length) {
-      const p = document.createElement("div");
-      p.className = "meta";
-      p.textContent = "Отметок нет";
-      info.appendChild(p);
-    } else {
-      done.forEach((h) => {
-        const p = document.createElement("div");
-        p.className = "meta";
-        p.style.color = "#fff";
-        p.textContent = "✓ " + h.name;
-        info.appendChild(p);
-      });
-    }
+    renderDayInfo(today);
   }
 
   function renderCal() {
@@ -603,6 +727,7 @@
   $("mdBack").onclick = () => { calView = null; renderCal(); };
   $("mdPrev").onclick = () => shiftMonth(-1);
   $("mdNext").onclick = () => shiftMonth(1);
+  $("moreMonths").onclick = () => { monthsShown += 12; renderMonths(); };
 
   /* ---------- Значки ---------- */
   function renderBadges() {
@@ -646,10 +771,23 @@
     });
   }
 
+  /* ---------- Загрузка ---------- */
+  async function loadRems() {
+    try {
+      const r = await api("remList");
+      return Array.isArray(r) ? r : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
   async function load() {
     try {
       habits = (await api("list")) || [];
       checks = (await api("checkins")) || {};
+      const rems = await loadRems();
+      remMap = {};
+      rems.forEach((r) => { (remMap[r.day] = remMap[r.day] || []).push(r); });
       $("status").hidden = true;
       renderHome();
       renderCal();
