@@ -9,15 +9,16 @@
     body { font-family: sans-serif; margin: 0; padding: 16px; min-height: 100vh; }
     h1 { text-align: center; font-size: 24px; margin: 8px 0 12px; }
     .stats { text-align: center; font-size: 14px; margin-bottom: 14px; opacity: 0.85; }
-    .row { display: flex; gap: 8px; margin-bottom: 12px; }
-    input { flex: 1; padding: 10px; font-size: 16px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; }
+    .row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    input { padding: 10px; font-size: 16px; border: 1px solid #888; border-radius: 8px; background: transparent; color: inherit; }
+    input[type=text] { flex: 1; min-width: 120px; }
     button { padding: 10px 14px; font-size: 15px; border: none; border-radius: 8px; background: #2481cc; color: #fff; cursor: pointer; }
     button.ghost { background: transparent; color: inherit; border: 1px solid #888; }
     button.done { background: #2e9e4f; }
     button:disabled { opacity: 0.8; cursor: default; }
     .habit { border: 1px solid #888; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
     .habit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .actions { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+    .actions { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; align-items: center; }
     .meta { font-size: 13px; opacity: 0.75; margin-top: 4px; line-height: 1.5; }
     .badge { color: #e0a800; }
     .muted { text-align: center; opacity: 0.7; margin-top: 24px; }
@@ -27,7 +28,8 @@
   <h1>STREAKLY</h1>
   <div class="stats" id="stats"></div>
   <div class="row">
-    <input id="newName" placeholder="Новая привычка" maxlength="60">
+    <input type="text" id="newName" placeholder="Новая привычка" maxlength="60">
+    <input type="time" id="newTime" title="Напоминание">
     <button id="addBtn">Добавить</button>
   </div>
   <div id="list"></div>
@@ -37,10 +39,7 @@
     const FUNC_URL = "https://gpcxgasyafnaoqidbjel.supabase.co/functions/v1/habits";
     const PUBLISHABLE_KEY = "sb_publishable_W_NO4pTe5Cld7nxp_E8taw_yLtw3Upz";
     const POINTS_PER_CHECKIN = 10;
-    const BADGES = [
-      { days: 7, name: "Неделя" },
-      { days: 30, name: "Месяц" },
-    ];
+    const BADGES = [{ days: 7, name: "Неделя" }, { days: 30, name: "Месяц" }];
 
     const tg = window.Telegram.WebApp;
     tg.ready();
@@ -54,7 +53,9 @@
     const status = document.getElementById("status");
     const stats = document.getElementById("stats");
 
-    // Дата по местному времени пользователя, формат YYYY-MM-DD
+    // Смещение часового пояса в минутах относительно UTC (Москва = 180)
+    const tzOffset = -new Date().getTimezoneOffset();
+
     function localDay(d = new Date()) {
       const m = String(d.getMonth() + 1).padStart(2, "0");
       const day = String(d.getDate()).padStart(2, "0");
@@ -67,7 +68,6 @@
       return localDay(d);
     }
 
-    // Текущая серия: если сегодня ещё не отмечено, считаем от вчера
     function currentStreak(days) {
       const set = new Set(days);
       let cur = localDay();
@@ -80,7 +80,6 @@
       return count;
     }
 
-    // Лучшая серия за всё время (нужна для значков)
     function bestStreak(days) {
       const sorted = [...new Set(days)].sort();
       let best = 0, run = 0, prev = null;
@@ -100,7 +99,7 @@
           "apikey": PUBLISHABLE_KEY,
           "Authorization": "Bearer " + PUBLISHABLE_KEY,
         },
-        body: JSON.stringify({ action, initData, ...extra }),
+        body: JSON.stringify({ action, initData, tzOffset, ...extra }),
       });
       if (!res.ok) throw new Error("status " + res.status);
       return res.json();
@@ -141,6 +140,7 @@
 
         const actions = document.createElement("div");
         actions.className = "actions";
+
         const check = document.createElement("button");
         check.textContent = doneToday ? "Выполнено ✓" : "Отметить";
         if (doneToday) {
@@ -148,6 +148,12 @@
           check.disabled = true;
         }
         actions.appendChild(check);
+
+        const timeInput = document.createElement("input");
+        timeInput.type = "time";
+        timeInput.title = "Напоминание";
+        timeInput.value = h.remind_at ? h.remind_at.slice(0, 5) : "";
+        actions.appendChild(timeInput);
 
         if (streak > 0) {
           const share = document.createElement("button");
@@ -169,7 +175,6 @@
         meta.textContent = "Серия: " + streak + " дн. · Отметок всего: " + days.length;
         el.append(head, actions, meta);
 
-        // Полученные значки (по лучшей серии)
         const earned = BADGES.filter((b) => best >= b.days);
         if (earned.length) {
           const badges = document.createElement("div");
@@ -178,7 +183,6 @@
           el.appendChild(badges);
         }
 
-        // Подсказка до следующего значка
         const next = BADGES.find((b) => streak < b.days);
         if (next && days.length > 0) {
           const hint = document.createElement("div");
@@ -187,7 +191,6 @@
           el.appendChild(hint);
         }
 
-        // Нейтральный текст вместо упрёка
         if (streak === 0 && days.length > 0) {
           const lost = document.createElement("div");
           lost.className = "meta";
@@ -198,6 +201,10 @@
         check.onclick = async () => {
           check.disabled = true;
           await api("checkin", { id: h.id, day: today });
+          load();
+        };
+        timeInput.onchange = async () => {
+          await api("setRemind", { id: h.id, remind_at: timeInput.value || null });
           load();
         };
         del.onclick = async () => {
@@ -222,11 +229,13 @@
     }
 
     document.getElementById("addBtn").onclick = async () => {
-      const input = document.getElementById("newName");
-      const name = input.value.trim();
+      const nameInput = document.getElementById("newName");
+      const timeInput = document.getElementById("newTime");
+      const name = nameInput.value.trim();
       if (!name) return;
-      await api("add", { name });
-      input.value = "";
+      await api("add", { name, remind_at: timeInput.value || null });
+      nameInput.value = "";
+      timeInput.value = "";
       load();
     };
 
