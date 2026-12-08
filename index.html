@@ -4364,6 +4364,325 @@ sep.appendChild(beforeRow);
 
 })();
 </script>
+<style>
+  /* STREAKLY 0.6.4 — Solaris */
 
+  .frame-choice-wrap {
+    margin-top: 16px;
+  }
+
+  .frame-choice-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+
+  .frame-choice-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .frame-choice-btn {
+    border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.06);
+    color: #fff;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: .2s ease;
+  }
+
+  .frame-choice-btn.active {
+    border-color: rgba(255,196,91,.55);
+    background: rgba(255,179,57,.14);
+    box-shadow: 0 0 18px rgba(255,179,57,.12);
+  }
+
+  .frame-choice-sub {
+    font-size: 12px;
+    color: #a4a4b0;
+    margin-top: 6px;
+  }
+
+  /* Solaris режим */
+
+  .eclipse-container.frame-solaris .eclipse-frame {
+    animation: solarisGlow 3.2s ease-in-out infinite;
+    filter:
+      brightness(1.06)
+      drop-shadow(0 0 8px rgba(255,196,91,.5))
+      drop-shadow(0 0 18px rgba(255,136,0,.24));
+  }
+
+  .eclipse-container.frame-solaris .eclipse-aura {
+    box-shadow:
+      0 0 24px 8px rgba(255,191,73,.40),
+      0 0 54px 14px rgba(255,120,0,.22);
+    animation: solarisAura 3.8s ease-in-out infinite;
+  }
+
+  .eclipse-container.frame-solaris .eclipse-energy {
+    background: conic-gradient(
+      transparent 0deg,
+      rgba(255,232,165,.92) 35deg,
+      rgba(255,170,42,.95) 70deg,
+      rgba(255,122,0,.92) 110deg,
+      transparent 150deg,
+      transparent 210deg,
+      rgba(255,220,120,.9) 250deg,
+      rgba(255,153,0,.95) 295deg,
+      rgba(255,245,200,.85) 335deg,
+      transparent 360deg
+    );
+    animation: solarisRotate 7s linear infinite;
+  }
+
+  .eclipse-container.frame-solaris .eclipse-particle {
+    background: #ffe8a0;
+    box-shadow:
+      0 0 6px #ffd66b,
+      0 0 14px rgba(255,138,0,.8);
+    animation: solarisSpark 2.4s ease-in-out infinite;
+  }
+
+  @keyframes solarisGlow {
+    0%, 100% {
+      filter:
+        brightness(1)
+        drop-shadow(0 0 5px rgba(255,196,91,.35))
+        drop-shadow(0 0 14px rgba(255,136,0,.18));
+    }
+
+    50% {
+      filter:
+        brightness(1.18)
+        drop-shadow(0 0 11px rgba(255,211,122,.68))
+        drop-shadow(0 0 24px rgba(255,122,0,.3));
+    }
+  }
+
+  @keyframes solarisAura {
+    0%, 100% {
+      opacity: .50;
+      transform: scale(.96);
+    }
+
+    50% {
+      opacity: .92;
+      transform: scale(1.06);
+    }
+  }
+
+  @keyframes solarisRotate {
+    from {
+      transform: rotate(0deg);
+    }
+
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes solarisSpark {
+    0%, 100% {
+      opacity: .12;
+      transform: scale(.45);
+    }
+
+    50% {
+      opacity: 1;
+      transform: scale(1.55);
+    }
+  }
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  const container =
+    document.getElementById("eclipseContainer");
+
+  const frameSettings =
+    document.getElementById("frameSettings");
+
+  if (!container || !frameSettings) return;
+  if (document.getElementById("frameVariantPanel")) return;
+
+  const frame =
+    container.querySelector(".eclipse-frame");
+
+  if (!frame) return;
+
+  const userId =
+    window.Telegram?.WebApp?.initDataUnsafe?.user?.id
+    ?? "local";
+
+  const storageKey =
+    "streakly_frame_variant:" + userId;
+
+  let activeFrame =
+    localStorage.getItem(storageKey) || "eclipse";
+
+  function clearParticles() {
+
+    container
+      .querySelectorAll(".eclipse-particle")
+      .forEach(node => node.remove());
+
+  }
+
+  function createParticles(type) {
+
+    clearParticles();
+
+    const count =
+      type === "solaris" ? 30 : 24;
+
+    for (let i = 0; i < count; i++) {
+
+      const particle =
+        document.createElement("span");
+
+      particle.className = "eclipse-particle";
+
+      const angle =
+        i / count * Math.PI * 2;
+
+      const radius =
+        type === "solaris"
+          ? 36 + Math.random() * 13
+          : 37 + Math.random() * 10;
+
+      particle.style.left =
+        (50 + Math.cos(angle) * radius) + "%";
+
+      particle.style.top =
+        (50 + Math.sin(angle) * radius) + "%";
+
+      particle.style.animationDelay =
+        -(Math.random() * 5) + "s";
+
+      particle.style.animationDuration =
+        (
+          type === "solaris"
+            ? 1.8 + Math.random() * 2.2
+            : 2 + Math.random() * 3
+        ) + "s";
+
+      const size =
+        type === "solaris"
+          ? 1.5 + Math.random() * 3.5
+          : 1 + Math.random() * 3;
+
+      particle.style.width = size + "px";
+      particle.style.height = size + "px";
+
+      container.appendChild(particle);
+
+    }
+
+  }
+
+  function setButtonState(type) {
+
+    document
+      .querySelectorAll(".frame-choice-btn")
+      .forEach(btn => {
+
+        const current =
+          btn.dataset.frame === type;
+
+        btn.classList.toggle("active", current);
+        btn.setAttribute(
+          "aria-pressed",
+          current ? "true" : "false"
+        );
+
+      });
+
+  }
+
+  function applyFrame(type) {
+
+    activeFrame =
+      type === "solaris" ? "solaris" : "eclipse";
+
+    container.classList.toggle(
+      "frame-solaris",
+      activeFrame === "solaris"
+    );
+
+    container.classList.toggle(
+      "frame-eclipse",
+      activeFrame === "eclipse"
+    );
+
+    frame.src =
+      activeFrame === "solaris"
+        ? "./assets/frames/solaris.png"
+        : "./assets/frames/eclipse.png";
+
+    createParticles(activeFrame);
+    setButtonState(activeFrame);
+
+    try {
+      localStorage.setItem(storageKey, activeFrame);
+    } catch (_) {}
+
+  }
+
+  const panel = document.createElement("section");
+
+  panel.id = "frameVariantPanel";
+  panel.className = "frame-choice-wrap";
+
+  panel.innerHTML = `
+    <div class="frame-choice-title">
+      Выбор рамки
+    </div>
+
+    <div class="frame-choice-row">
+      <button
+        type="button"
+        class="frame-choice-btn"
+        data-frame="eclipse"
+      >
+        Eclipse
+      </button>
+
+      <button
+        type="button"
+        class="frame-choice-btn"
+        data-frame="solaris"
+      >
+        Solaris
+      </button>
+    </div>
+
+    <div class="frame-choice-sub">
+      Временный тест коллекции рамок
+    </div>
+  `;
+
+  frameSettings.appendChild(panel);
+
+  panel
+    .querySelectorAll(".frame-choice-btn")
+    .forEach(btn => {
+
+      btn.onclick = () => {
+        applyFrame(btn.dataset.frame);
+      };
+
+    });
+
+  applyFrame(activeFrame);
+
+})();
+</script>
 </body>
 </html>
