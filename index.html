@@ -8268,5 +8268,143 @@ sep.appendChild(beforeRow);
 })();
 </script>
 
+<script>
+(() => {
+
+  "use strict";
+
+  // STREAKLY 0.7.5 — Error Tracking
+
+  if (window.streaklyErrorTrackingStarted) return;
+
+  window.streaklyErrorTrackingStarted = true;
+
+  const APP_VERSION = "0.7.5";
+
+  const lastSent = new Map();
+
+  let sending = false;
+
+  let reports = 0;
+
+  let windowStarted = Date.now();
+
+  const allowedCodes = [
+    "js_error",
+    "promise_error",
+    "network_error",
+    "api_error",
+    "resource_error"
+  ];
+
+  // Безопасная отправка ошибки
+
+  async function reportError(code) {
+
+    if (!allowedCodes.includes(code)) return;
+
+    const tg = window.Telegram?.WebApp;
+
+    if (!tg?.initData) return;
+
+    if (typeof api !== "function") return;
+
+    if (sending) return;
+
+    if (!navigator.onLine) return;
+
+    const now = Date.now();
+
+    // Ограничение количества сообщений
+
+    if (now - windowStarted >= 3600000) {
+
+      reports = 0;
+
+      windowStarted = now;
+
+    }
+
+    if (reports >= 20) return;
+
+    // Одинаковая ошибка — не чаще раза в минуту
+
+    const previous = lastSent.get(code) || 0;
+
+    if (now - previous < 60000) return;
+
+    lastSent.set(code, now);
+
+    reports++;
+
+    sending = true;
+
+    try {
+
+      await api("logError", {
+
+        error_code: code,
+
+        app_version: APP_VERSION
+
+      });
+
+    } catch (_) {
+
+      // Не создаём новые ошибки журнала
+      // при недоступности сервера
+
+    } finally {
+
+      sending = false;
+
+    }
+
+  }
+
+  // Ошибки JavaScript и ресурсов
+
+  window.addEventListener("error", event => {
+
+    const target = event.target;
+
+    if (
+
+      target instanceof HTMLImageElement ||
+
+      target instanceof HTMLScriptElement ||
+
+      target instanceof HTMLLinkElement
+
+    ) {
+
+      void reportError("resource_error");
+
+    } else {
+
+      void reportError("js_error");
+
+    }
+
+  }, true);
+
+  // Необработанные ошибки операций
+
+  window.addEventListener(
+    "unhandledrejection",
+    () => {
+
+      void reportError("promise_error");
+
+    }
+  );
+
+  // Интерфейс для будущих функций
+
+  window.streaklyReportError = reportError;
+
+})();
+</script>
+
 </body>
 </html>
