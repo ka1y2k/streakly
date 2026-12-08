@@ -6020,5 +6020,715 @@ sep.appendChild(beforeRow);
 })();
 </script>
 
+<style>
+  /* STREAKLY 0.7.2 — Activity Charts */
+
+  #devChartPanel {
+    margin: 20px 0;
+    padding: 16px;
+    background: rgba(255,255,255,.045);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 20px;
+    box-sizing: border-box;
+  }
+
+  .dev-chart-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 16px;
+  }
+
+  .dev-chart-controls {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 12px;
+  }
+
+  .dev-chart-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 4px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 10px;
+    background: rgba(255,255,255,.04);
+    color: #b6b3c8;
+    font-size: 11px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .dev-chart-btn.active {
+    color: #fff;
+    background: rgba(139,108,255,.24);
+    border-color: rgba(170,140,255,.55);
+  }
+
+  .dev-chart-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 10px;
+    margin: 16px 0;
+  }
+
+  .dev-chart-stat {
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(255,255,255,.045);
+  }
+
+  .dev-chart-number {
+    font-size: 25px;
+    font-weight: 750;
+    color: #d3c4ff;
+    margin-top: 6px;
+  }
+
+  .dev-chart-caption {
+    font-size: 11px;
+    color: #aaa6bd;
+  }
+
+  #devChartSvg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  #devChartDetail {
+    min-height: 18px;
+    text-align: center;
+    font-size: 12px;
+    color: #d3c4ff;
+    margin-top: 12px;
+  }
+
+  #devChartStatus {
+    font-size: 11px;
+    color: #aaa6bd;
+    margin-top: 10px;
+    text-align: center;
+  }
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  // STREAKLY 0.7.2 — Activity Charts
+
+  let period = "today";
+  let metric = "users";
+  let chartData = [];
+  let requestId = 0;
+  let loadedPeriod = null;
+
+  function mountChart() {
+
+    const screen =
+      document.getElementById("developerScreen");
+
+    const content =
+      document.getElementById("devContent");
+
+    if (!screen || !content) return;
+
+    if (
+      document.getElementById("devChartPanel")
+    ) return;
+
+    const panel = document.createElement("section");
+
+    panel.id = "devChartPanel";
+
+    panel.innerHTML = `
+
+      <div class="dev-chart-title">
+        Посещаемость
+      </div>
+
+      <div class="dev-chart-controls">
+
+        <button type="button"
+          class="dev-chart-btn active"
+          data-period="today">
+          Сегодня
+        </button>
+
+        <button type="button"
+          class="dev-chart-btn"
+          data-period="7">
+          7 дней
+        </button>
+
+        <button type="button"
+          class="dev-chart-btn"
+          data-period="14">
+          14 дней
+        </button>
+
+        <button type="button"
+          class="dev-chart-btn"
+          data-period="30">
+          30 дней
+        </button>
+
+      </div>
+
+      <div class="dev-chart-controls">
+
+        <button type="button"
+          class="dev-chart-btn active"
+          data-metric="users">
+          Пользователи
+        </button>
+
+        <button type="button"
+          class="dev-chart-btn"
+          data-metric="visits">
+          Посещения
+        </button>
+
+      </div>
+
+      <div class="dev-chart-summary">
+
+        <div class="dev-chart-stat">
+          <div class="dev-chart-caption">
+            Средняя активность
+          </div>
+          <div class="dev-chart-number"
+            id="devChartAverage">—</div>
+        </div>
+
+        <div class="dev-chart-stat">
+          <div class="dev-chart-caption">
+            Максимум
+          </div>
+          <div class="dev-chart-number"
+            id="devChartMaximum">—</div>
+        </div>
+
+      </div>
+
+      <svg id="devChartSvg"
+        viewBox="0 0 340 200">
+      </svg>
+
+      <div id="devChartDetail">
+        Нажми на точку графика
+      </div>
+
+      <div id="devChartStatus">
+        Загрузка данных...
+      </div>
+
+    `;
+
+    content.prepend(panel);
+
+    const el = id =>
+      document.getElementById(id);
+
+    const svgNS =
+      "http://www.w3.org/2000/svg";
+
+    // Создание элементов графика
+
+    function svgElement(tag, attrs, text) {
+
+      const node =
+        document.createElementNS(svgNS, tag);
+
+      for (const [key, value] of
+        Object.entries(attrs)) {
+
+        node.setAttribute(key, String(value));
+
+      }
+
+      if (text !== undefined) {
+
+        node.textContent = text;
+
+      }
+
+      return node;
+
+    }
+
+    // Отрисовка графика
+
+    function renderChart() {
+
+      const svg = el("devChartSvg");
+
+      svg.replaceChildren();
+
+      if (!chartData.length) {
+
+        el("devChartAverage").textContent = "—";
+        el("devChartMaximum").textContent = "—";
+
+        return;
+
+      }
+
+      const values = chartData.map(item =>
+
+        Math.max(0, Number(item[metric]) || 0)
+
+      );
+
+      const total = values.reduce(
+        (sum, n) => sum + n, 0
+      );
+
+      const maximum = Math.max(0, ...values);
+
+      el("devChartAverage").textContent =
+        (total / values.length)
+          .toLocaleString("ru-RU", {
+            maximumFractionDigits: 1
+          });
+
+      el("devChartMaximum").textContent =
+        maximum.toLocaleString("ru-RU");
+
+      const left = 32;
+      const right = 326;
+      const top = 14;
+      const bottom = 164;
+
+      const step =
+        Math.max(1, Math.ceil(maximum / 4));
+
+      const maxY = step * 4;
+
+      const getX = i =>
+        values.length === 1
+          ? (left + right) / 2
+          : left + i * (right - left)
+            / (values.length - 1);
+
+      const getY = value =>
+        bottom - value * (bottom - top) / maxY;
+
+      // Градиент
+
+      const defs = svgElement("defs", {});
+
+      const gradient = svgElement(
+        "linearGradient",
+        {
+          id: "streaklyChartGradient",
+          x1: "0%",
+          y1: "0%",
+          x2: "0%",
+          y2: "100%"
+        }
+      );
+
+      gradient.append(
+
+        svgElement("stop", {
+          offset: "0%",
+          "stop-color": "#9b7aff",
+          "stop-opacity": ".4"
+        }),
+
+        svgElement("stop", {
+          offset: "100%",
+          "stop-color": "#9b7aff",
+          "stop-opacity": ".02"
+        })
+
+      );
+
+      defs.appendChild(gradient);
+      svg.appendChild(defs);
+
+      // Горизонтальные линии
+
+      for (let i = 0; i <= 4; i++) {
+
+        const value = step * i;
+        const y = getY(value);
+
+        svg.appendChild(
+
+          svgElement("line", {
+            x1: left,
+            x2: right,
+            y1: y,
+            y2: y,
+            stroke: "#ffffff",
+            "stroke-opacity": ".09",
+            "stroke-dasharray": "4 4"
+          })
+
+        );
+
+        svg.appendChild(
+
+          svgElement("text", {
+            x: left - 7,
+            y: y + 4,
+            fill: "#aaa6bd",
+            "font-size": 10,
+            "text-anchor": "end"
+          }, String(value))
+
+        );
+
+      }
+
+      // Линия и заливка графика
+
+      const points = values.map(
+        (value, i) =>
+
+          `${getX(i)},${getY(value)}`
+
+      );
+
+      if (values.length > 1) {
+
+        const area =
+          `M${getX(0)},${bottom} ` +
+          points.map(p => "L" + p).join(" ") +
+          ` L${getX(values.length - 1)},${bottom} Z`;
+
+        svg.appendChild(
+
+          svgElement("path", {
+            d: area,
+            fill: "url(#streaklyChartGradient)"
+          })
+
+        );
+
+        svg.appendChild(
+
+          svgElement("polyline", {
+            points: points.join(" "),
+            fill: "none",
+            stroke: "#ad94ff",
+            "stroke-width": 2.5,
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round"
+          })
+
+        );
+
+      }
+
+      // Интерактивные точки и подписи
+
+      const labelStep = Math.max(
+        1,
+        Math.ceil((values.length - 1) / 5)
+      );
+
+      values.forEach((value, i) => {
+
+        const x = getX(i);
+        const y = getY(value);
+
+        const dot = svgElement("circle", {
+          cx: x,
+          cy: y,
+          r: 3,
+          fill: "#d3c4ff"
+        });
+
+        svg.appendChild(dot);
+
+        const touchArea = svgElement("circle", {
+          cx: x,
+          cy: y,
+          r: 10,
+          fill: "transparent"
+        });
+
+        touchArea.style.cursor = "pointer";
+
+        touchArea.addEventListener(
+          "click",
+          () => {
+
+            const name =
+              metric === "users"
+                ? "Пользователи"
+                : "Посещения";
+
+            el("devChartDetail").textContent =
+              chartData[i].label +
+              " · " + name + ": " + value;
+
+            svg.querySelectorAll(
+              "[data-selected-point]"
+            ).forEach(node => node.remove());
+
+            const selected =
+              svgElement("circle", {
+                cx: x,
+                cy: y,
+                r: 6,
+                fill: "#ffffff",
+                stroke: "#9b7aff",
+                "stroke-width": 2,
+                "data-selected-point": "true",
+                "pointer-events": "none"
+              });
+
+            svg.appendChild(selected);
+
+          }
+        );
+
+        svg.appendChild(touchArea);
+
+        if (
+          i === 0 ||
+          i === values.length - 1 ||
+          (
+            i % labelStep === 0 &&
+            values.length - 1 - i >= labelStep
+          )
+        ) {
+
+          svg.appendChild(
+
+            svgElement("text", {
+              x,
+              y: 185,
+              fill: "#aaa6bd",
+              "font-size": 9,
+              "text-anchor": "middle"
+            }, chartData[i].label)
+
+          );
+
+        }
+
+      });
+
+    }
+
+    // Получаем реальные данные с сервера
+
+    async function loadChart() {
+
+      if (document.hidden) return;
+
+      if (
+        !screen.classList.contains("is-open")
+      ) return;
+
+      const currentRequest = ++requestId;
+      const selectedPeriod = period;
+
+      el("devChartStatus").textContent =
+        "Обновление данных...";
+
+      try {
+
+        const result = await api(
+          "adminChart",
+          {
+            period: selectedPeriod
+          }
+        );
+
+        if (currentRequest !== requestId) return;
+
+        if (
+          result?.ok !== true ||
+          !Array.isArray(result.chart)
+        ) {
+
+          throw new Error("chart_error");
+
+        }
+
+        chartData = result.chart;
+        loadedPeriod = selectedPeriod;
+
+        renderChart();
+
+        el("devChartStatus").textContent =
+          "Время UTC · Обновлено " +
+          new Date().toLocaleTimeString("ru-RU");
+
+      } catch (_) {
+
+        if (currentRequest !== requestId) return;
+
+        if (loadedPeriod !== selectedPeriod) {
+
+          chartData = [];
+          renderChart();
+
+        }
+
+        el("devChartStatus").textContent =
+          "Не удалось загрузить график";
+
+      }
+
+    }
+
+    // Выбор периода
+
+    panel.querySelectorAll("[data-period]")
+      .forEach(btn => {
+
+        btn.addEventListener("click", () => {
+
+          period = btn.dataset.period;
+
+          panel.querySelectorAll("[data-period]")
+            .forEach(b => {
+
+              b.classList.toggle(
+                "active",
+                b === btn
+              );
+
+            });
+
+          chartData = [];
+          loadedPeriod = null;
+
+          renderChart();
+
+          el("devChartDetail").textContent =
+            "Нажми на точку графика";
+
+          loadChart();
+
+        });
+
+      });
+
+    // Пользователи или посещения
+
+    panel.querySelectorAll("[data-metric]")
+      .forEach(btn => {
+
+        btn.addEventListener("click", () => {
+
+          metric = btn.dataset.metric;
+
+          panel.querySelectorAll("[data-metric]")
+            .forEach(b => {
+
+              b.classList.toggle(
+                "active",
+                b === btn
+              );
+
+            });
+
+          el("devChartDetail").textContent =
+            "Нажми на точку графика";
+
+          renderChart();
+
+        });
+
+      });
+
+    // Обновление при открытии панели
+
+    const screenObserver =
+      new MutationObserver(() => {
+
+        if (screen.classList.contains("is-open")) {
+
+          loadChart();
+
+        } else {
+
+          requestId++;
+
+        }
+
+      });
+
+    screenObserver.observe(screen, {
+      attributes: true,
+      attributeFilter: ["class"]
+    });
+
+    // Ручное обновление
+
+    el("devRefresh")?.addEventListener(
+      "click",
+      loadChart
+    );
+
+    // Автоматическое обновление
+
+    setInterval(loadChart, 30000);
+
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+
+        if (!document.hidden) {
+
+          loadChart();
+
+        }
+
+      }
+    );
+
+    loadChart();
+
+  }
+
+  // Панель разработчика создаётся
+  // после серверной проверки прав.
+
+  const observer = new MutationObserver(() => {
+
+    if (
+      document.getElementById("developerScreen") &&
+      document.getElementById("devContent")
+    ) {
+
+      mountChart();
+      observer.disconnect();
+
+    }
+
+  });
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+
+  mountChart();
+
+  if (
+    document.getElementById("devChartPanel")
+  ) {
+
+    observer.disconnect();
+
+  }
+
+  setTimeout(() => {
+    observer.disconnect();
+  }, 60000);
+
+})();
+</script>
+
 </body>
 </html>
