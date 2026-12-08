@@ -1966,5 +1966,707 @@
 
 </script>
 
+<style>
+  /* STREAKLY 0.3 — собственные обои */
+
+  #customWallpaper {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: #05060d;
+  }
+
+  #wallImage {
+    position: absolute;
+    inset: -35px;
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    transform: translate(
+      calc(var(--mx) * 16px),
+      calc(var(--my) * 16px)
+    );
+  }
+
+  body.has-wallpaper .bg {
+    display: none;
+  }
+
+  body.has-wallpaper .app {
+    z-index: 1;
+  }
+
+  #wallSettings {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255,255,255,.1);
+  }
+
+  #wallPreview {
+    height: 140px;
+    margin: 12px 0;
+    border-radius: 16px;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: #05060d;
+    border: 1px solid rgba(255,255,255,.14);
+  }
+
+  #wallPreviewImage {
+    position: absolute;
+    inset: -30px;
+    background-size: cover;
+    background-position: center;
+  }
+
+  #wallPreview:not(.custom) #wallPreviewImage {
+    background:
+      radial-gradient(
+        ellipse at 10% 5%,
+        #3b5bdb88,
+        transparent 65%
+      ),
+      radial-gradient(
+        ellipse at 95% 55%,
+        #7048e880,
+        transparent 65%
+      ),
+      radial-gradient(
+        ellipse at 25% 100%,
+        #4c6ef573,
+        transparent 65%
+      );
+  }
+
+  #wallPreviewLabel {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    font-size: 13px;
+    padding: 5px 9px;
+    border-radius: 8px;
+    background: rgba(0,0,0,.65);
+    color: white;
+  }
+
+  .wall-controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .wall-range {
+    display: block;
+    margin-top: 14px;
+    font-size: 14px;
+  }
+
+  .wall-range output {
+    float: right;
+  }
+
+  .wall-range input {
+    display: block;
+    width: 100%;
+    margin: 9px 0 0;
+    accent-color: #8f7bff;
+  }
+
+  #wallMessage {
+    font-size: 13px;
+    color: #b6b6bf;
+    margin-top: 10px;
+  }
+
+  #wallSettings button:disabled {
+    opacity: .5;
+    cursor: default;
+  }
+
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  /* Создание слоя обоев */
+
+  const background = document.createElement("div");
+
+  background.id = "customWallpaper";
+  background.hidden = true;
+
+  background.setAttribute("aria-hidden", "true");
+
+  background.innerHTML = `
+    <div id="wallImage"></div>
+  `;
+
+  document.querySelector(".bg").after(background);
+
+  /* Добавление раздела в настройки */
+
+  const panel = document.createElement("section");
+
+  panel.id = "wallSettings";
+
+  panel.innerHTML = `
+
+    <div class="opt-title">Обои</div>
+
+    <div class="opt-sub">
+      Стандартный фон или своё изображение
+    </div>
+
+    <div id="wallPreview">
+
+      <div id="wallPreviewImage"></div>
+
+      <span id="wallPreviewLabel">
+        Стандартный фон
+      </span>
+
+    </div>
+
+    <div class="wall-controls">
+
+      <button class="primary" id="wallChoose">
+        Выбрать обои
+      </button>
+
+      <button class="ghost" id="wallReset">
+        Стандартные
+      </button>
+
+      <input
+        id="wallFile"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        hidden
+      >
+
+    </div>
+
+    <div id="wallAdjust" hidden>
+
+      <label class="wall-range">
+
+        Яркость
+
+        <output id="wallBrightValue">
+          70%
+        </output>
+
+        <input
+          id="wallBright"
+          type="range"
+          min="0"
+          max="100"
+          value="70"
+        >
+
+      </label>
+
+      <label class="wall-range">
+
+        Размытие
+
+        <output id="wallBlurValue">
+          0%
+        </output>
+
+        <input
+          id="wallBlur"
+          type="range"
+          min="0"
+          max="100"
+          value="0"
+        >
+
+      </label>
+
+    </div>
+
+    <div id="wallMessage" role="status">
+      Обои сохраняются на этом устройстве.
+    </div>
+
+  `;
+
+  document.getElementById("settings").appendChild(panel);
+
+  const el = id => document.getElementById(id);
+
+  const key =
+    "wallpaper:" +
+    (window.Telegram.WebApp.initDataUnsafe?.user?.id ?? "local");
+
+  let dbPromise;
+  let currentUrl = "";
+  let busy = false;
+
+  /* Настройки обоев */
+
+  let config = {
+    brightness: 70,
+    blur: 0
+  };
+
+  const configKey = "streakly_wall_config:" + key;
+
+  try {
+
+    Object.assign(
+      config,
+      JSON.parse(
+        localStorage.getItem(configKey) || "{}"
+      )
+    );
+
+  } catch (_) {}
+
+  const percent = (v, fallback) =>
+    Number.isFinite(Number(v))
+      ? Math.min(100, Math.max(0, Number(v)))
+      : fallback;
+
+  config.brightness = percent(config.brightness, 70);
+  config.blur = percent(config.blur, 0);
+
+  /* Локальная база данных */
+
+  function openDB() {
+
+    if (!dbPromise) {
+
+      dbPromise = new Promise((resolve, reject) => {
+
+        const req = indexedDB.open(
+          "streakly_wallpapers",
+          1
+        );
+
+        req.onupgradeneeded = () => {
+
+          req.result.createObjectStore("images");
+
+        };
+
+        req.onsuccess = () => resolve(req.result);
+
+        req.onerror = () => reject(req.error);
+
+        req.onblocked = () =>
+          reject(new Error("Storage blocked"));
+
+      }).catch(error => {
+
+        dbPromise = null;
+
+        throw error;
+
+      });
+
+    }
+
+    return dbPromise;
+
+  }
+
+  /* Сохранение и получение изображений */
+
+  async function storage(action, blob) {
+
+    const db = await openDB();
+
+    return new Promise((resolve, reject) => {
+
+      const tx = db.transaction(
+
+        "images",
+
+        action === "get"
+          ? "readonly"
+          : "readwrite"
+
+      );
+
+      const store = tx.objectStore("images");
+
+      const req =
+        action === "get"
+          ? store.get(key)
+          : action === "put"
+            ? store.put(blob, key)
+            : store.delete(key);
+
+      tx.oncomplete = () => resolve(req.result);
+
+      tx.onabort = tx.onerror = () =>
+        reject(tx.error || req.error);
+
+    });
+
+  }
+
+  /* Яркость и размытие */
+
+  function updateFilters() {
+
+    const filter =
+      `brightness(${config.brightness}%) ` +
+      `blur(${config.blur * .24}px)`;
+
+    for (const id of [
+      "wallImage",
+      "wallPreviewImage"
+    ]) {
+
+      el(id).style.filter =
+        currentUrl ? filter : "";
+
+    }
+
+    el("wallBright").value = config.brightness;
+
+    el("wallBlur").value = config.blur;
+
+    el("wallBrightValue").textContent =
+      config.brightness + "%";
+
+    el("wallBlurValue").textContent =
+      config.blur + "%";
+
+  }
+
+  /* Установка обоев */
+
+  function showWallpaper(blob) {
+
+    const old = currentUrl;
+
+    currentUrl = blob
+      ? URL.createObjectURL(blob)
+      : "";
+
+    const active = Boolean(currentUrl);
+
+    const image = active
+      ? `url("${currentUrl}")`
+      : "";
+
+    el("wallImage").style.backgroundImage = image;
+
+    el("wallPreviewImage").style.backgroundImage = image;
+
+    background.hidden = !active;
+
+    document.body.classList.toggle(
+      "has-wallpaper",
+      active
+    );
+
+    el("wallPreview").classList.toggle(
+      "custom",
+      active
+    );
+
+    el("wallPreviewLabel").textContent =
+      active
+        ? "Собственные обои"
+        : "Стандартный фон";
+
+    el("wallAdjust").hidden = !active;
+
+    updateFilters();
+
+    if (old) {
+
+      URL.revokeObjectURL(old);
+
+    }
+
+  }
+
+  /* Блокировка кнопок при загрузке */
+
+  function setBusy(value) {
+
+    busy = value;
+
+    el("wallChoose").disabled = value;
+
+    el("wallReset").disabled = value;
+
+  }
+
+  /* Обработка и сжатие изображения */
+
+  async function prepareImage(file) {
+
+    if (![
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ].includes(file.type)) {
+
+      throw new Error(
+        "Выберите JPG, PNG или WebP."
+      );
+
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+
+      throw new Error(
+        "Размер изображения не должен превышать 20 МБ."
+      );
+
+    }
+
+    const url = URL.createObjectURL(file);
+
+    try {
+
+      const img = new Image();
+
+      await new Promise((resolve, reject) => {
+
+        img.onload = resolve;
+
+        img.onerror = () =>
+          reject(
+            new Error(
+              "Не удалось прочитать изображение."
+            )
+          );
+
+        img.src = url;
+
+      });
+
+      const scale = Math.min(
+
+        1,
+
+        1920 / Math.max(
+          img.naturalWidth,
+          img.naturalHeight
+        )
+
+      );
+
+      const canvas = document.createElement("canvas");
+
+      canvas.width = Math.max(
+        1,
+        Math.round(img.naturalWidth * scale)
+      );
+
+      canvas.height = Math.max(
+        1,
+        Math.round(img.naturalHeight * scale)
+      );
+
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#05060d";
+
+      ctx.fillRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
+
+      ctx.drawImage(
+        img,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
+
+      return await new Promise((resolve, reject) => {
+
+        canvas.toBlob(
+
+          b => b
+            ? resolve(b)
+            : reject(
+                new Error(
+                  "Не удалось обработать изображение."
+                )
+              ),
+
+          "image/jpeg",
+
+          .88
+
+        );
+
+      });
+
+    } finally {
+
+      URL.revokeObjectURL(url);
+
+    }
+
+  }
+
+  /* Открытие галереи */
+
+  el("wallChoose").onclick = () => {
+
+    el("wallFile").click();
+
+  };
+
+  /* Загрузка выбранных обоев */
+
+  el("wallFile").onchange = async event => {
+
+    const file = event.target.files[0];
+
+    event.target.value = "";
+
+    if (!file || busy) return;
+
+    setBusy(true);
+
+    el("wallMessage").textContent =
+      "Обработка изображения…";
+
+    try {
+
+      const blob = await prepareImage(file);
+
+      await storage("put", blob);
+
+      showWallpaper(blob);
+
+      el("wallMessage").textContent =
+        "Обои сохранены на этом устройстве.";
+
+    } catch (error) {
+
+      el("wallMessage").textContent =
+        "Не удалось сохранить обои. " +
+        (
+          error.message ||
+          "Проверьте доступ к памяти устройства."
+        );
+
+    } finally {
+
+      setBusy(false);
+
+    }
+
+  };
+
+  /* Возвращение оригинального фона */
+
+  el("wallReset").onclick = async () => {
+
+    if (busy) return;
+
+    setBusy(true);
+
+    try {
+
+      await storage("delete");
+
+      config = {
+        brightness: 70,
+        blur: 0
+      };
+
+      try {
+
+        localStorage.removeItem(configKey);
+
+      } catch (_) {}
+
+      showWallpaper(null);
+
+      el("wallMessage").textContent =
+        "Стандартный фон восстановлен.";
+
+    } catch (_) {
+
+      el("wallMessage").textContent =
+        "Не удалось сбросить обои. Попробуйте ещё раз.";
+
+    } finally {
+
+      setBusy(false);
+
+    }
+
+  };
+
+  /* Управление ползунками */
+
+  for (const [id, field] of [
+
+    ["wallBright", "brightness"],
+
+    ["wallBlur", "blur"]
+
+  ]) {
+
+    el(id).oninput = event => {
+
+      config[field] = Number(event.target.value);
+
+      updateFilters();
+
+      try {
+
+        localStorage.setItem(
+          configKey,
+          JSON.stringify(config)
+        );
+
+      } catch (_) {}
+
+    };
+
+  }
+
+  /* Восстановление обоев при запуске */
+
+  setBusy(true);
+
+  storage("get")
+
+    .then(blob => {
+
+      showWallpaper(blob || null);
+
+    })
+
+    .catch(() => {
+
+      el("wallMessage").textContent =
+        "Локальное хранилище недоступно. Стандартный фон сохранён.";
+
+    })
+
+    .finally(() => {
+
+      setBusy(false);
+
+    });
+
+})();
+</script>
+
 </body>
 </html>
