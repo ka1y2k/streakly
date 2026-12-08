@@ -5487,5 +5487,538 @@ sep.appendChild(beforeRow);
 })();
 </script>
 
+<style>
+  /* STREAKLY 0.7.1 — Developer Panel */
+
+  #openDeveloper {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 16px;
+    margin: 12px 0;
+    border: 1px solid rgba(164,125,255,.35);
+    border-radius: 18px;
+    background: rgba(139,108,255,.09);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+    font-family: inherit;
+  }
+
+  #developerScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 10001;
+    display: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: linear-gradient(
+      155deg,
+      #24203c,
+      #131525 45%,
+      #10131d
+    );
+    color: #fff;
+    padding: max(24px, env(safe-area-inset-top))
+      18px
+      calc(30px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+  }
+
+  #developerScreen.is-open {
+    display: block;
+  }
+
+  body.developer-open {
+    overflow: hidden;
+  }
+
+  .dev-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .dev-back {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.08);
+    color: white;
+    font-size: 24px;
+    cursor: pointer;
+  }
+
+  .dev-heading {
+    font-size: 20px;
+    font-weight: 700;
+    flex: 1;
+  }
+
+  .dev-owner {
+    color: #85e9b5;
+    background: rgba(70,210,140,.12);
+    border: 1px solid rgba(70,210,140,.2);
+    border-radius: 10px;
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+
+  .dev-section-title {
+    font-size: 17px;
+    font-weight: 700;
+    margin: 24px 0 12px;
+  }
+
+  .dev-grid {
+    display: grid;
+    grid-template-columns:
+      repeat(2, minmax(0,1fr));
+    gap: 12px;
+  }
+
+  .dev-card {
+    padding: 16px;
+    min-height: 100px;
+    border: 1px solid rgba(255,255,255,.1);
+    background: rgba(255,255,255,.045);
+    border-radius: 18px;
+    box-sizing: border-box;
+  }
+
+  .dev-value {
+    font-size: 29px;
+    font-weight: 750;
+    color: #d3c4ff;
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dev-label {
+    font-size: 12px;
+    line-height: 1.5;
+    opacity: .7;
+  }
+
+  .dev-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  #devUpdated {
+    flex: 1;
+    font-size: 12px;
+    opacity: .55;
+  }
+
+  #devRefresh {
+    border: 1px solid rgba(180,160,255,.25);
+    background: rgba(139,108,255,.14);
+    border-radius: 12px;
+    color: #d3c4ff;
+    padding: 10px 14px;
+    cursor: pointer;
+  }
+
+  #devError {
+    color: #ff9a9a;
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+
+  .dev-note {
+    font-size: 11px;
+    opacity: .5;
+    line-height: 1.6;
+    margin-top: 20px;
+  }
+</style>
+
+<script>
+(async () => {
+
+  "use strict";
+
+  if (
+    document.getElementById("developerScreen")
+  ) return;
+
+  // Проверка авторизации Telegram
+
+  const tg = window.Telegram?.WebApp;
+
+  if (!tg?.initData) return;
+
+  // Проверка прав через сервер
+
+  let access;
+
+  try {
+
+    access = await api("developerStatus");
+
+  } catch (_) {
+
+    return;
+
+  }
+
+  // Обычным пользователям панель не создаётся
+
+  if (access?.isDeveloper !== true) return;
+
+  const profile =
+    document.getElementById("view-profile");
+
+  if (!profile) return;
+
+  // Кнопка разработчика в профиле
+
+  const button = document.createElement("button");
+
+  button.id = "openDeveloper";
+  button.type = "button";
+
+  button.innerHTML = `
+    <div class="appearance-icon">
+      <svg width="24" height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round">
+
+        <path d="M12 2L21 6V12
+                 C21 17 17 21 12 23
+                 C7 21 3 17 3 12V6Z"/>
+
+        <path d="M8 12L11 15L16 9"/>
+
+      </svg>
+    </div>
+
+    <div class="appearance-button-text">
+
+      <div class="appearance-button-title">
+        Панель разработчика
+      </div>
+
+      <div class="appearance-button-sub">
+        Аналитика и управление
+      </div>
+
+    </div>
+
+    <span style="font-size:22px;opacity:.5">
+      ›
+    </span>
+  `;
+
+  const appearance =
+    document.getElementById("openAppearance");
+
+  if (appearance) {
+
+    appearance.after(button);
+
+  } else {
+
+    profile.appendChild(button);
+
+  }
+
+  // Создаём отдельное окно
+
+  const screen = document.createElement("section");
+
+  screen.id = "developerScreen";
+
+  screen.innerHTML = `
+    <div class="dev-header">
+
+      <button
+        type="button"
+        id="devBack"
+        class="dev-back"
+        aria-label="Назад"
+      >‹</button>
+
+      <div class="dev-heading">
+        STREAKLY Developer
+      </div>
+
+      <div class="dev-owner">
+        Owner
+      </div>
+
+    </div>
+
+    <div class="dev-toolbar">
+
+      <div id="devUpdated">
+        Загрузка статистики...
+      </div>
+
+      <button type="button" id="devRefresh">
+        Обновить
+      </button>
+
+    </div>
+
+    <div id="devError"></div>
+
+    <div id="devContent"></div>
+
+    <div class="dev-note">
+      Активность считается по UTC.
+      Онлайн — пользователи с активностью
+      за последние 5 минут.
+      История собирается с версии 0.7.
+    </div>
+  `;
+
+  document.body.appendChild(screen);
+
+  const groups = [
+
+    {
+      title: "Пользователи",
+      items: [
+        ["totalUsers", "Всего пользователей"],
+        ["activeNow", "Активны за 5 минут"],
+        ["activeToday", "Активны сегодня"],
+        ["newUsersToday", "Новые сегодня"],
+        ["activeWeek", "Активны за 7 дней"],
+        ["activeMonth", "Активны за 30 дней"],
+        ["visitsToday", "Посещений сегодня"],
+        ["totalVisits", "Всего посещений"]
+      ]
+    },
+
+    {
+      title: "Напоминания",
+      items: [
+        ["totalHabits", "Ежедневные напоминания"],
+        ["totalReminders", "События календаря"],
+        ["sentReminders", "Основные отправленные"]
+      ]
+    },
+
+    {
+      title: "Экономика",
+      items: [
+        ["totalCurrency", "Всего валюты S"]
+      ]
+    }
+
+  ];
+
+  const content =
+    document.getElementById("devContent");
+
+  const values = {};
+
+  // Создаём карточки статистики
+
+  for (const group of groups) {
+
+    const title = document.createElement("div");
+
+    title.className = "dev-section-title";
+    title.textContent = group.title;
+
+    content.appendChild(title);
+
+    const grid = document.createElement("div");
+
+    grid.className = "dev-grid";
+
+    for (const [key, name] of group.items) {
+
+      const card = document.createElement("div");
+
+      card.className = "dev-card";
+
+      const value = document.createElement("div");
+
+      value.className = "dev-value";
+      value.textContent = "—";
+
+      const label = document.createElement("div");
+
+      label.className = "dev-label";
+      label.textContent = name;
+
+      card.append(value, label);
+
+      grid.appendChild(card);
+
+      values[key] = value;
+
+    }
+
+    content.appendChild(grid);
+
+  }
+
+  let loading = false;
+  let timer = null;
+
+  // Загрузка реальной статистики
+
+  async function loadStats() {
+
+    if (loading || document.hidden) return;
+
+    if (!screen.classList.contains("is-open")) {
+      return;
+    }
+
+    loading = true;
+
+    const refresh =
+      document.getElementById("devRefresh");
+
+    const errorText =
+      document.getElementById("devError");
+
+    refresh.disabled = true;
+    errorText.textContent = "";
+
+    try {
+
+      const result = await api("adminStats");
+
+      if (result?.ok !== true || !result.stats) {
+
+        throw new Error("stats unavailable");
+
+      }
+
+      for (const key of Object.keys(values)) {
+
+        const raw = result.stats[key];
+
+        values[key].textContent =
+          raw == null
+            ? "—"
+            : Number(raw).toLocaleString("ru-RU");
+
+      }
+
+      document.getElementById(
+        "devUpdated"
+      ).textContent =
+        "Обновлено: " +
+        new Date().toLocaleTimeString("ru-RU");
+
+    } catch (_) {
+
+      errorText.textContent =
+        "Не удалось получить статистику";
+
+    } finally {
+
+      loading = false;
+      refresh.disabled = false;
+
+    }
+
+  }
+
+  function openDeveloper() {
+
+    if (screen.classList.contains("is-open")) {
+      return;
+    }
+
+    screen.classList.add("is-open");
+
+    document.body.classList.add(
+      "developer-open"
+    );
+
+    screen.scrollTop = 0;
+
+    loadStats();
+
+    // Автообновление каждые 30 секунд
+
+    timer = setInterval(loadStats, 30000);
+
+  }
+
+  function closeDeveloper() {
+
+    screen.classList.remove("is-open");
+
+    document.body.classList.remove(
+      "developer-open"
+    );
+
+    if (timer !== null) {
+
+      clearInterval(timer);
+      timer = null;
+
+    }
+
+  }
+
+  button.addEventListener(
+    "click",
+    openDeveloper
+  );
+
+  document.getElementById(
+    "devBack"
+  ).addEventListener(
+    "click",
+    closeDeveloper
+  );
+
+  document.getElementById(
+    "devRefresh"
+  ).addEventListener(
+    "click",
+    loadStats
+  );
+
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+
+      if (!document.hidden) {
+        loadStats();
+      }
+
+    }
+  );
+
+  document.addEventListener("keydown", event => {
+
+    if (
+      event.key === "Escape" &&
+      screen.classList.contains("is-open")
+    ) {
+
+      closeDeveloper();
+
+    }
+
+  });
+
+})();
+</script>
+
 </body>
 </html>
