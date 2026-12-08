@@ -5392,5 +5392,100 @@ sep.appendChild(beforeRow);
 })();
 </script>
 
+<script>
+(() => {
+
+  "use strict";
+
+  // STREAKLY 0.7 — Analytics
+
+  if (window.streaklyAnalyticsStarted) return;
+
+  window.streaklyAnalyticsStarted = true;
+
+  let busy = false;
+  let visitRegistered = false;
+  let lastRequest = 0;
+
+  async function trackActivity() {
+
+    // Не отслеживаем закрытое приложение
+
+    if (document.hidden) return;
+
+    // Проверяем авторизацию Telegram
+
+    const tg = window.Telegram?.WebApp;
+
+    if (!tg?.initData) return;
+
+    // Защита от одновременных запросов
+
+    if (busy) return;
+
+    // Ограничиваем частоту запросов
+
+    const now = Date.now();
+
+    if (now - lastRequest < 55000) return;
+
+    busy = true;
+    lastRequest = now;
+
+    try {
+
+      const result = await api(
+        "trackActivity",
+        {
+          newVisit: !visitRegistered
+        }
+      );
+
+      if (result?.ok === true) {
+
+        visitRegistered = true;
+
+      }
+
+    } catch (error) {
+
+      console.warn(
+        "STREAKLY: analytics unavailable"
+      );
+
+    } finally {
+
+      busy = false;
+
+    }
+
+  }
+
+  // Первое открытие приложения
+
+  trackActivity();
+
+  // Проверка активности каждую минуту
+
+  setInterval(trackActivity, 60000);
+
+  // Возвращение в приложение
+
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+
+      if (!document.hidden) {
+
+        trackActivity();
+
+      }
+
+    }
+  );
+
+})();
+</script>
+
 </body>
 </html>
