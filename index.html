@@ -1520,6 +1520,7 @@ async function api(action, extra = {}) {
           dot.style.opacity = Math.max(0.3, c / total);
         }
 
+        if (window.streaklyAdvancedHasDay?.(ds)) dot.classList.add("advMark");
         grid.appendChild(dot);
       }
 
@@ -1864,10 +1865,12 @@ sep.appendChild(beforeRow);
         renderMonthDetail();
       };
 
+      if (window.streaklyAdvancedHasDay?.(ds)) cell.classList.add("advMark");
       grid.appendChild(cell);
     }
 
     renderDayInfo(today);
+    window.streaklyAdvancedDay?.($("mdInfo"), selDay);
   }
 
   function renderCal() {
@@ -8355,7 +8358,7 @@ sep.appendChild(beforeRow);
 
   window.streaklyErrorTrackingStarted = true;
 
-  const APP_VERSION = "0.7.7";
+  const APP_VERSION = "0.8.0";
 
   const lastSent = new Map();
 
@@ -9334,6 +9337,50 @@ sep.appendChild(beforeRow);
     observer.disconnect();
   }, 60000);
 
+})();
+</script>
+
+<style>
+#advancedPanel {margin-bottom:12px} #advancedPanel label {display:block;margin:10px 0 5px;color:#b9b6cc;font-size:13px} #advancedPanel input:not([type=checkbox]),#advancedPanel select,#advancedPanel textarea {width:100%;min-width:0;background:#292735;color:white;border:1px solid #ffffff20;border-radius:12px;padding:10px;font:inherit;color-scheme:dark;box-sizing:border-box} #advancedPanel textarea {resize:vertical} #advancedPanel .advButtons {display:flex;flex-wrap:wrap;gap:7px;margin-top:10px} #advancedPanel .advItem {border-top:1px solid #ffffff20;padding:12px 0} #advancedPanel .advDays {display:flex;gap:8px;flex-wrap:wrap} #advancedPanel .advDays label {margin:4px 0;display:flex;align-items:center;gap:3px} #advancedPanel .advError {color:#ff9797;white-space:pre-wrap} .advMark {box-shadow:inset 0 0 0 1px #a78bfa} .dot.advMark {background:#a78bfa} 
+</style>
+<script>
+(() => {
+  const categories={personal:['Личное','#b4a0ff'],work:['Работа','#79aaff'],study:['Учёба','#ffcc80'],health:['Здоровье','#85e9b5'],finance:['Финансы','#e6cc75'],sport:['Спорт','#ff9875'],other:['Другое','#aaa6bd']};
+  const repeats={once:'Без повторения',daily:'Каждый день',weekly:'По дням недели',monthly:'Каждый месяц',yearly:'Каждый год'};
+  const before={5:'За 5 минут',15:'За 15 минут',30:'За 30 минут',60:'За час',1440:'За день',10080:'За неделю'};
+  const names=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  let enabled=false, rows=[], busy=false, loading=false, editing=null;
+  const panel=document.createElement('section'); panel.id='advancedPanel';panel.className='card';panel.hidden=true;
+  panel.innerHTML=`<div class="name">Расширенные напоминания</div><div class="meta">Отдельно от обычных напоминаний</div><div class="advButtons"><button type="button" class="primary" id="advNew">+ Создать</button><button type="button" class="ghost" id="advRefresh">Обновить</button></div><div id="advError" class="meta advError" role="status"></div><form id="advForm" hidden><label for="advTitle">Название</label><input id="advTitle" type="text" maxlength="100" required><label for="advDescription">Описание</label><textarea id="advDescription" maxlength="500" rows="2"></textarea><label for="advCategory">Категория</label><select id="advCategory"></select><label for="advDate">Дата начала</label><input id="advDate" type="date" min="2026-01-01" max="2099-12-31" required><label for="advTime">Время</label><input id="advTime" type="time" required><label for="advRepeat">Повторение</label><select id="advRepeat"></select><div id="advDays" class="advDays" hidden></div><label for="advBefore">Предварительное уведомление</label><select id="advBefore"></select><div class="meta" id="advZone"></div><div class="advButtons"><button class="primary" type="submit">Сохранить</button><button class="ghost" type="button" id="advCancel">Отмена</button></div></form><div id="advList"></div>`;
+  document.getElementById('view-cal').prepend(panel);
+  const el=id=>document.getElementById(id);
+  const form=el('advForm');
+  const option=(select,value,label)=>select.add(new Option(label,value));
+  Object.entries(categories).forEach(([k,v])=>option(el('advCategory'),k,v[0]));
+  Object.entries(repeats).forEach(([k,v])=>option(el('advRepeat'),k,v));
+  option(el('advBefore'),'','Не напоминать заранее'); Object.entries(before).forEach(([k,v])=>option(el('advBefore'),k,v));
+  names.forEach((name,i)=>{const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=String(i+1);label.append(input,document.createTextNode(name));el('advDays').append(label);});
+  const zone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  let selectedZone=zone();
+  const error=text=>{el('advError').textContent=text;};
+  function syncDays(){el('advDays').hidden=el('advRepeat').value!=='weekly';}
+  el('advRepeat').onchange=syncDays;
+  function start(r=null,date=null){if(!enabled||busy)return;editing=r;error('');form.reset();selectedZone=r?.timezone||zone();el('advTitle').value=r?.title||'';el('advDescription').value=r?.description||'';el('advCategory').value=r?.category||'personal';el('advDate').value=r?.event_date||date||localDay();el('advTime').value=r?String(r.event_time).slice(0,5):new Date(Date.now()+15*60000).toTimeString().slice(0,5);if(!r&&!date)el('advDate').value=localDay(new Date(Date.now()+15*60000));el('advRepeat').value=r?.repeat_type||'once';el('advBefore').value=r?.remind_before_minutes==null?'':String(r.remind_before_minutes);el('advDays').querySelectorAll('input').forEach(x=>x.checked=(r?.repeat_days||[]).includes(Number(x.value)));el('advZone').textContent='Часовой пояс: '+selectedZone;syncDays();form.hidden=false;form.scrollIntoView({block:'nearest'});}
+  el('advNew').onclick=()=>start(); el('advCancel').onclick=()=>{form.hidden=true;editing=null;error('');};
+  function formatDate(s,tz){if(!s)return '—';try{return new Date(s).toLocaleString('ru-RU',{timeZone:tz,dateStyle:'medium',timeStyle:'short'});}catch{return String(s);}}
+  function button(text,fn,red=false){const b=document.createElement('button');b.type='button';b.className='ghost'+(red?' red':'');b.textContent=text;b.onclick=fn;return b;}
+  async function mutate(action,payload){if(busy)return;busy=true;error('');panel.querySelectorAll('button').forEach(b=>b.disabled=true);try{const result=await api(action,payload);if(!result?.ok)throw Error('not_saved');form.hidden=true;editing=null;await refresh(true);}catch(e){error(String(e.message).includes('400')?'Проверьте дату, время, дни повторения и лимит 100 напоминаний.':'Не удалось выполнить действие. Проверьте соединение и доступ.');}finally{busy=false;panel.querySelectorAll('button').forEach(b=>b.disabled=false);}}
+  form.onsubmit=e=>{e.preventDefault();const days=[...el('advDays').querySelectorAll('input:checked')].map(x=>Number(x.value));const repeat=el('advRepeat').value;if(repeat==='weekly'&&!days.length){error('Выберите хотя бы один день недели.');return;}const title=el('advTitle').value.trim();if(!title){error('Введите название.');return;}void mutate('advSave',{id:editing?Number(editing.id):null,title,description:el('advDescription').value.trim(),category:el('advCategory').value,event_date:el('advDate').value,event_time:el('advTime').value,timezone:selectedZone,repeat_type:repeat,repeat_days:repeat==='weekly'?days:[],remind_before_minutes:el('advBefore').value?Number(el('advBefore').value):null});};
+  async function history(r,target,b){b.disabled=true;target.textContent='Загрузка…';try{const result=await api('advHistory',{id:Number(r.id)});if(!result?.ok)throw Error();target.replaceChildren();const statuses={pending:'Ожидает',sent:'Отправлено',completed:'Выполнено',snoozed:'Отложено',cancelled:'Отменено'};for(const o of result.occurrences||[]){const d=document.createElement('div');d.className='meta';d.textContent=formatDate(o.scheduled_at,r.timezone)+' · '+(statuses[o.status]||o.status);target.append(d);}if(!target.children.length)target.textContent='История пока пуста.';}catch{target.textContent='Не удалось загрузить историю.';}finally{b.disabled=false;}}
+  function render(){const list=el('advList');list.replaceChildren();if(!rows.length){const p=document.createElement('p');p.className='meta';p.textContent='Пока нет расширенных напоминаний.';list.append(p);}for(const r of rows){const item=document.createElement('div');item.className='advItem';const title=document.createElement('div');title.className='name';title.style.whiteSpace='normal';title.textContent=r.title;const cat=categories[r.category]||categories.other;const meta=document.createElement('div');meta.className='meta';meta.style.color=cat[1];meta.textContent=cat[0]+' · '+(repeats[r.repeat_type]||'')+(r.repeat_type==='weekly'?' ('+(r.repeat_days||[]).map(d=>names[d-1]).join(', ')+')':'');const next=document.createElement('div');next.className='meta';next.textContent=!r.is_active?'Приостановлено':r.next_run_at?'Следующее: '+formatDate(r.next_run_at,r.timezone):'Нет будущих событий';const description=document.createElement('div');description.className='meta';description.textContent=r.description||'';const buttons=document.createElement('div');buttons.className='advButtons';const hist=document.createElement('div');hist.className='meta';const hb=button('История',()=>history(r,hist,hb));buttons.append(button('Изменить',()=>start(r)),button(r.is_active?'Пауза':'Возобновить',()=>mutate('advActive',{id:Number(r.id),active:!r.is_active})),hb,button('Удалить',()=>{if(confirm('Удалить напоминание и его историю?'))void mutate('advDelete',{id:Number(r.id)});},true));item.append(title,meta,next,description,buttons,hist);list.append(item);}}
+  async function refresh(force=false){if(loading||busy&&!force)return;loading=true;try{const f=await api('features');enabled=f?.features?.advanced_reminders===true;panel.hidden=!enabled;if(!enabled){rows=[];form.hidden=true;renderCal();return;}const result=await api('advList');if(!result?.ok||!Array.isArray(result.reminders))throw Error();rows=result.reminders;error('');render();renderCal();}catch(e){if(String(e.message).includes('403')){enabled=false;panel.hidden=true;rows=[];renderCal();}else if(enabled)error('Не удалось загрузить напоминания. Нажмите «Обновить».');}finally{loading=false;}}
+  el('advRefresh').onclick=()=>refresh();
+  function matches(r,day){if(!r.is_active||day<r.event_date||day<localDay())return false;const d=new Date(day+'T12:00:00Z'),a=new Date(r.event_date+'T12:00:00Z');const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();switch(r.repeat_type){case 'once':return day===r.event_date;case 'daily':return true;case 'weekly':return (r.repeat_days||[]).includes(d.getUTCDay()||7);case 'monthly':return d.getUTCDate()===Math.min(a.getUTCDate(),last);case 'yearly':return d.getUTCMonth()===a.getUTCMonth()&&d.getUTCDate()===Math.min(a.getUTCDate(),last);default:return false;}}
+  window.streaklyAdvancedHasDay=day=>enabled&&rows.some(r=>matches(r,day));
+  window.streaklyAdvancedDay=(info,day)=>{if(!enabled||!day)return;const wrap=document.createElement('div');wrap.className='sep';const head=document.createElement('div');head.className='meta';head.textContent='Расширенные напоминания';wrap.append(head);for(const r of rows.filter(r=>matches(r,day))){const p=document.createElement('div');p.className='meta';p.style.color=(categories[r.category]||categories.other)[1];p.textContent=String(r.event_time).slice(0,5)+' · '+r.title;wrap.append(p);}if(day>=localDay()&&day<='2099-12-31')wrap.append(button('+ Расширенное напоминание',()=>start(null,day)));info.append(wrap);};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+  document.addEventListener('click',e=>{if(e.target.closest('[data-view="view-cal"]'))void refresh();});
+  void refresh();
 })();
 </script>
 
