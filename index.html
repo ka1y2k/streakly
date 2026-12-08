@@ -6730,5 +6730,916 @@ sep.appendChild(beforeRow);
 })();
 </script>
 
+<style>
+  /* STREAKLY 0.7.3 — Admin Users */
+
+  #openAdminUsers {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 16px;
+    margin: 12px 0;
+    border: 1px solid rgba(164,125,255,.25);
+    border-radius: 18px;
+    background: rgba(139,108,255,.08);
+    color: #fff;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+    font-family: inherit;
+  }
+
+  #adminUsersScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 10002;
+    display: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: linear-gradient(
+      155deg,
+      #24203c,
+      #131525 45%,
+      #10131d
+    );
+    color: #fff;
+    padding: max(24px, env(safe-area-inset-top))
+      18px
+      calc(30px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+  }
+
+  #adminUsersScreen.is-open {
+    display: block;
+  }
+
+  #adminUsersSearch,
+  #adminUsersSort {
+    width: 100%;
+    padding: 13px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 14px;
+    background: #222233;
+    color: #fff;
+    font-size: 15px;
+    box-sizing: border-box;
+    font-family: inherit;
+  }
+
+  .admin-user-filters {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .admin-user-filter {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 4px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 12px;
+    background: rgba(255,255,255,.05);
+    color: #aaa6bd;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .admin-user-filter.active {
+    background: rgba(139,108,255,.25);
+    border-color: #9874ff;
+    color: #fff;
+  }
+
+  .admin-user-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 18px;
+    background: rgba(255,255,255,.045);
+    color: #fff;
+    text-align: left;
+    box-sizing: border-box;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .admin-user-avatar {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: rgba(139,108,255,.2);
+    color: #c4b1ff;
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .admin-user-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .admin-user-name {
+    font-size: 15px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-user-sub {
+    font-size: 11px;
+    color: #aaa6bd;
+    margin-top: 5px;
+  }
+
+  .admin-user-online {
+    color: #85e9b5;
+  }
+
+  .admin-user-balance {
+    font-size: 14px;
+    font-weight: 700;
+    color: #d3c4ff;
+  }
+
+  #adminUsersStatus {
+    font-size: 12px;
+    color: #aaa6bd;
+    margin: 14px 0;
+  }
+
+  .admin-user-detail-header {
+    text-align: center;
+    padding: 20px 0;
+  }
+
+  .admin-user-detail-header
+  .admin-user-avatar {
+    width: 80px;
+    height: 80px;
+    font-size: 32px;
+    margin: 0 auto 15px;
+  }
+
+  .admin-user-detail-date {
+    padding: 14px;
+    margin-top: 12px;
+    border-radius: 14px;
+    background: rgba(255,255,255,.045);
+    font-size: 13px;
+    line-height: 1.8;
+  }
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  function mountAdminUsers() {
+
+    const developer =
+      document.getElementById("developerScreen");
+
+    const content =
+      document.getElementById("devContent");
+
+    if (!developer || !content) return;
+
+    if (
+      document.getElementById("adminUsersScreen")
+    ) return;
+
+    // Кнопка в панели разработчика
+
+    const button = document.createElement("button");
+
+    button.id = "openAdminUsers";
+    button.type = "button";
+
+    button.innerHTML = `
+      <div class="appearance-icon">
+
+        <svg width="24" height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round">
+
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M2 21v-3a7 7 0 0 1 14 0v3"/>
+          <path d="M17 3a4 4 0 0 1 0 8"/>
+          <path d="M22 21v-3a7 7 0 0 0-4-6"/>
+
+        </svg>
+
+      </div>
+
+      <div class="appearance-button-text">
+
+        <div class="appearance-button-title">
+          Пользователи
+        </div>
+
+        <div class="appearance-button-sub">
+          Аккаунты, активность и баланс
+        </div>
+
+      </div>
+
+      <span style="font-size:22px;opacity:.5">
+        ›
+      </span>
+    `;
+
+    content.prepend(button);
+
+    // Создаём отдельное окно
+
+    const screen =
+      document.createElement("section");
+
+    screen.id = "adminUsersScreen";
+
+    screen.innerHTML = `
+
+      <div class="dev-header">
+
+        <button type="button"
+          class="dev-back"
+          id="adminUsersBack"
+          aria-label="Назад">‹</button>
+
+        <div class="dev-heading"
+          id="adminUsersTitle">
+          Пользователи
+        </div>
+
+        <button type="button"
+          id="adminUsersRefresh"
+          class="dev-back"
+          aria-label="Обновить">↻</button>
+
+      </div>
+
+      <div id="adminUsersListView">
+
+        <input
+          id="adminUsersSearch"
+          type="search"
+          placeholder="Поиск по имени или ID"
+          autocomplete="off"
+        >
+
+        <div class="admin-user-filters">
+
+          <button type="button"
+            class="admin-user-filter active"
+            data-user-filter="all">
+            Все
+          </button>
+
+          <button type="button"
+            class="admin-user-filter"
+            data-user-filter="online">
+            Активные
+          </button>
+
+          <button type="button"
+            class="admin-user-filter"
+            data-user-filter="offline">
+            Неактивные
+          </button>
+
+        </div>
+
+        <select id="adminUsersSort">
+
+          <option value="activity">
+            По последней активности
+          </option>
+
+          <option value="balance">
+            По балансу S
+          </option>
+
+          <option value="visits">
+            По посещениям
+          </option>
+
+          <option value="new">
+            Сначала новые
+          </option>
+
+          <option value="name">
+            По имени
+          </option>
+
+        </select>
+
+        <div id="adminUsersStatus"></div>
+
+        <div id="adminUsersList"></div>
+
+      </div>
+
+      <div id="adminUserDetails"
+        hidden></div>
+
+    `;
+
+    document.body.appendChild(screen);
+
+    const el = id =>
+      document.getElementById(id);
+
+    let users = [];
+    let filter = "all";
+    let selectedId = null;
+    let loading = false;
+    let timer = null;
+    let generation = 0;
+
+    function number(value) {
+
+      return Number(value ?? 0)
+        .toLocaleString("ru-RU");
+
+    }
+
+    function formatDate(value) {
+
+      if (!value) return "Неизвестно";
+
+      const date = new Date(value);
+
+      if (!Number.isFinite(date.getTime())) {
+        return "Неизвестно";
+      }
+
+      return date.toLocaleString("ru-RU");
+
+    }
+
+    function createText(
+      tag, className, value
+    ) {
+
+      const node =
+        document.createElement(tag);
+
+      node.className = className;
+
+      node.textContent = String(value ?? "");
+
+      return node;
+
+    }
+
+    function showList() {
+
+      selectedId = null;
+
+      el("adminUsersTitle").textContent =
+        "Пользователи";
+
+      el("adminUsersListView").hidden = false;
+
+      el("adminUserDetails").hidden = true;
+
+      el("adminUserDetails").replaceChildren();
+
+      renderUsers();
+
+    }
+
+    // Поиск, фильтрация и сортировка
+
+    function renderUsers() {
+
+      const search =
+        el("adminUsersSearch")
+          .value.trim().toLowerCase();
+
+      const sort =
+        el("adminUsersSort").value;
+
+      const filtered = users.filter(u => {
+
+        const matches =
+          String(u.first_name ?? "")
+            .toLowerCase().includes(search) ||
+
+          String(u.tg_id).includes(search);
+
+        if (!matches) return false;
+
+        if (
+          filter === "online" &&
+          !u.is_online
+        ) return false;
+
+        if (
+          filter === "offline" &&
+          u.is_online
+        ) return false;
+
+        return true;
+
+      });
+
+      const timestamp = value =>
+        Date.parse(value || "") || 0;
+
+      filtered.sort((a, b) => {
+
+        if (sort === "balance") {
+          return Number(b.balance)
+            - Number(a.balance);
+        }
+
+        if (sort === "visits") {
+          return Number(b.total_visits)
+            - Number(a.total_visits);
+        }
+
+        if (sort === "new") {
+          return timestamp(b.first_seen_at)
+            - timestamp(a.first_seen_at);
+        }
+
+        if (sort === "name") {
+          return String(a.first_name ?? "")
+            .localeCompare(
+              String(b.first_name ?? ""),
+              "ru"
+            );
+        }
+
+        return timestamp(b.last_seen_at)
+          - timestamp(a.last_seen_at);
+
+      });
+
+      const list = el("adminUsersList");
+
+      list.replaceChildren();
+
+      el("adminUsersStatus").textContent =
+        "Показано: " + filtered.length +
+        " из " + users.length;
+
+      for (const u of filtered) {
+
+        const card =
+          document.createElement("button");
+
+        card.type = "button";
+        card.className = "admin-user-card";
+
+        const name =
+          u.first_name || "Пользователь";
+
+        const avatar = createText(
+          "div",
+          "admin-user-avatar",
+          Array.from(name)[0]?.toUpperCase()
+            || "?"
+        );
+
+        const info =
+          document.createElement("div");
+
+        info.className = "admin-user-info";
+
+        info.append(
+
+          createText(
+            "div",
+            "admin-user-name",
+            name
+          ),
+
+          createText(
+            "div",
+            "admin-user-sub",
+            "ID: " + u.tg_id
+          ),
+
+          createText(
+            "div",
+
+            "admin-user-sub" +
+            (u.is_online
+              ? " admin-user-online"
+              : ""),
+
+            u.is_online
+              ? "● Недавно активен"
+              : "○ Неактивен"
+          )
+
+        );
+
+        const balance = createText(
+          "div",
+          "admin-user-balance",
+          "Ⓢ " + number(u.balance)
+        );
+
+        card.append(avatar, info, balance);
+
+        card.addEventListener("click", () => {
+
+          selectedId = String(u.tg_id);
+
+          renderDetails();
+
+          screen.scrollTop = 0;
+
+        });
+
+        list.appendChild(card);
+
+      }
+
+    }
+
+    // Подробная карточка пользователя
+
+    function renderDetails() {
+
+      const u = users.find(
+        item =>
+          String(item.tg_id) === selectedId
+      );
+
+      if (!u) {
+
+        showList();
+
+        return;
+
+      }
+
+      el("adminUsersListView").hidden = true;
+
+      const details =
+        el("adminUserDetails");
+
+      details.hidden = false;
+
+      details.replaceChildren();
+
+      const name =
+        u.first_name || "Пользователь";
+
+      el("adminUsersTitle").textContent =
+        name;
+
+      const header =
+        document.createElement("div");
+
+      header.className =
+        "admin-user-detail-header";
+
+      header.append(
+
+        createText(
+          "div",
+          "admin-user-avatar",
+          Array.from(name)[0]?.toUpperCase()
+            || "?"
+        ),
+
+        createText(
+          "div",
+          "admin-user-name",
+          name
+        ),
+
+        createText(
+          "div",
+          "admin-user-sub",
+          "Telegram ID: " + u.tg_id
+        ),
+
+        createText(
+          "div",
+          "admin-user-sub" +
+          (u.is_online
+            ? " admin-user-online"
+            : ""),
+          u.is_online
+            ? "● Недавно активен"
+            : "○ Неактивен"
+        )
+
+      );
+
+      details.appendChild(header);
+
+      const grid =
+        document.createElement("div");
+
+      grid.className = "dev-grid";
+
+      const items = [
+
+        ["Баланс S", u.balance],
+
+        ["Серия наград", u.login_streak],
+
+        ["Всего посещений", u.total_visits],
+
+        ["Активных дней", u.active_days],
+
+        ["Ежедневные напоминания",
+          u.total_habits],
+
+        ["События календаря",
+          u.total_reminders]
+
+      ];
+
+      for (const [label, value] of items) {
+
+        const card =
+          document.createElement("div");
+
+        card.className = "dev-card";
+
+        card.append(
+
+          createText(
+            "div",
+            "dev-value",
+            number(value)
+          ),
+
+          createText(
+            "div",
+            "dev-label",
+            label
+          )
+
+        );
+
+        grid.appendChild(card);
+
+      }
+
+      details.appendChild(grid);
+
+      details.append(
+
+        createText(
+          "div",
+          "admin-user-detail-date",
+          "Первое посещение: " +
+          formatDate(u.first_seen_at)
+        ),
+
+        createText(
+          "div",
+          "admin-user-detail-date",
+          "Последняя активность: " +
+          formatDate(u.last_seen_at)
+        )
+
+      );
+
+    }
+
+    // Получаем реальные данные
+
+    async function loadUsers() {
+
+      if (loading || document.hidden) return;
+
+      if (
+        !screen.classList.contains("is-open")
+      ) return;
+
+      loading = true;
+
+      const currentGeneration = generation;
+
+      el("adminUsersRefresh").disabled = true;
+
+      try {
+
+        const result = await api("adminUsers");
+
+        if (
+          generation !== currentGeneration
+        ) return;
+
+        if (
+          result?.ok !== true ||
+          !Array.isArray(result.users)
+        ) {
+
+          throw new Error("users_error");
+
+        }
+
+        users = result.users;
+
+        if (selectedId !== null) {
+
+          renderDetails();
+
+        } else {
+
+          renderUsers();
+
+        }
+
+      } catch (_) {
+
+        if (
+          generation === currentGeneration
+        ) {
+
+          showList();
+
+          el("adminUsersStatus").textContent =
+            "Не удалось загрузить пользователей";
+
+        }
+
+      } finally {
+
+        loading = false;
+
+        el("adminUsersRefresh").disabled = false;
+
+      }
+
+    }
+
+    // Открытие списка
+
+    function openUsers() {
+
+      if (
+        screen.classList.contains("is-open")
+      ) return;
+
+      generation++;
+
+      screen.classList.add("is-open");
+
+      screen.scrollTop = 0;
+
+      showList();
+
+      loadUsers();
+
+      timer = setInterval(loadUsers, 30000);
+
+    }
+
+    // Возвращение назад
+
+    function closeUsers() {
+
+      generation++;
+
+      screen.classList.remove("is-open");
+
+      users = [];
+      selectedId = null;
+
+      el("adminUsersList").replaceChildren();
+
+      el("adminUserDetails").replaceChildren();
+
+      if (timer !== null) {
+
+        clearInterval(timer);
+
+        timer = null;
+
+      }
+
+    }
+
+    button.addEventListener(
+      "click", openUsers
+    );
+
+    el("adminUsersBack")
+      .addEventListener("click", () => {
+
+        if (selectedId !== null) {
+
+          showList();
+
+        } else {
+
+          closeUsers();
+
+        }
+
+      });
+
+    el("adminUsersRefresh")
+      .addEventListener("click", loadUsers);
+
+    el("adminUsersSearch")
+      .addEventListener("input", renderUsers);
+
+    el("adminUsersSort")
+      .addEventListener("change", renderUsers);
+
+    screen
+      .querySelectorAll("[data-user-filter]")
+      .forEach(btn => {
+
+        btn.addEventListener("click", () => {
+
+          filter = btn.dataset.userFilter;
+
+          screen
+            .querySelectorAll("[data-user-filter]")
+            .forEach(b => {
+
+              b.classList.toggle(
+                "active",
+                b === btn
+              );
+
+            });
+
+          renderUsers();
+
+        });
+
+      });
+
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+
+        if (!document.hidden) {
+          loadUsers();
+        }
+
+      }
+    );
+
+  }
+
+  // Ждём создания панели разработчика
+  // после проверки прав сервером
+
+  const observer = new MutationObserver(() => {
+
+    if (
+      document.getElementById("developerScreen") &&
+      document.getElementById("devContent")
+    ) {
+
+      mountAdminUsers();
+
+      observer.disconnect();
+
+    }
+
+  });
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+
+  mountAdminUsers();
+
+  if (
+    document.getElementById("adminUsersScreen")
+  ) {
+
+    observer.disconnect();
+
+  }
+
+  setTimeout(() => {
+    observer.disconnect();
+  }, 60000);
+
+})();
+</script>
+
 </body>
 </html>
