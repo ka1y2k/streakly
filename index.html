@@ -1599,9 +1599,43 @@
 
     add.className = "primary";
     add.textContent = "Поставить";
+   
+form.append(txt, tm, add);
+sep.appendChild(form);
+   
+// STREAKLY 0.6.3 — Напоминание за день
 
-    form.append(txt, tm, add);
-    sep.appendChild(form);
+const beforeRow = document.createElement("div");
+
+beforeRow.className = "opt";
+
+beforeRow.style.marginTop = "12px";
+beforeRow.style.marginBottom = "12px";
+
+beforeRow.innerHTML = `
+  <div>
+    <div class="opt-title">
+      Напомнить за день
+    </div>
+
+    <div class="opt-sub">
+      Дополнительное уведомление в Telegram
+    </div>
+  </div>
+
+  <label class="sw">
+    <input
+      type="checkbox"
+      id="remindBefore"
+      aria-label="Напомнить за день"
+      checked
+    >
+    <span></span>
+  </label>
+`;
+
+sep.appendChild(beforeRow);
+
 
     /* Быстрый выбор привычки */
 
@@ -1652,10 +1686,12 @@
 
       try {
         const r = await api("remAdd", {
-          day: selDay,
-          remind_at: tm.value,
-          text
-        });
+  day: selDay,
+  remind_at: tm.value,
+  text,
+  remind_before:
+    document.getElementById("remindBefore")?.checked ?? true
+});
 
         if (!r || !r.id) {
           throw new Error("not saved");
