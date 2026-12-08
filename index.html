@@ -4078,5 +4078,256 @@
 })();
 </script>
 
+<style>
+
+  /* STREAKLY 0.6.2 — Управление рамками */
+
+  #frameSettings {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255,255,255,.1);
+  }
+
+  #frameSettings .opt-title-main {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+
+  /* Полное отключение рамки */
+
+  body.frames-disabled .eclipse-frame,
+  body.frames-disabled .eclipse-aura,
+  body.frames-disabled .eclipse-energy,
+  body.frames-disabled .eclipse-particle {
+    display: none !important;
+  }
+
+  /* Возвращаем обычный размер аватара */
+
+  body.frames-disabled .eclipse-container {
+    width: 88px;
+    height: 88px;
+    margin: 0 auto 14px;
+  }
+
+  body.frames-disabled .eclipse-container .profile-avatar {
+    width: 100%;
+    height: 100%;
+    border: 2px solid rgba(185,168,255,.65);
+    box-shadow: 0 0 24px rgba(143,123,255,.15);
+  }
+
+  /* Отключение анимации */
+
+  body.frame-animation-disabled .eclipse-frame,
+  body.frame-animation-disabled .eclipse-aura,
+  body.frame-animation-disabled .eclipse-energy,
+  body.frame-animation-disabled .eclipse-particle {
+    animation: none !important;
+  }
+
+  body.frame-animation-disabled .eclipse-frame {
+    filter: none;
+  }
+
+  body.frame-animation-disabled .eclipse-aura,
+  body.frame-animation-disabled .eclipse-energy,
+  body.frame-animation-disabled .eclipse-particle {
+    display: none !important;
+  }
+
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  if (document.getElementById("frameSettings")) return;
+
+  const settings = document.getElementById("settings");
+
+  if (!settings) return;
+
+  const el = id => document.getElementById(id);
+
+  /* Настройки пользователя */
+
+  const userId =
+    window.Telegram?.WebApp?.initDataUnsafe?.user?.id
+    ?? "local";
+
+  const storageKey =
+    "streakly_frame_preferences:" + userId;
+
+  const framePrefs = {
+    enabled: true,
+    animation: true
+  };
+
+  /* Восстановление настроек */
+
+  try {
+
+    const saved = JSON.parse(
+      localStorage.getItem(storageKey) || "{}"
+    );
+
+    if (typeof saved.enabled === "boolean") {
+      framePrefs.enabled = saved.enabled;
+    }
+
+    if (typeof saved.animation === "boolean") {
+      framePrefs.animation = saved.animation;
+    }
+
+  } catch (_) {}
+
+  /* Создание раздела настроек */
+
+  const panel = document.createElement("section");
+
+  panel.id = "frameSettings";
+
+  panel.innerHTML = `
+
+    <div class="opt-title-main">
+      Оформление профиля
+    </div>
+
+    <div class="opt">
+
+      <div>
+
+        <div class="opt-title">
+          Отображение рамки
+        </div>
+
+        <div class="opt-sub">
+          Показывать украшение аватара
+        </div>
+
+      </div>
+
+      <label class="sw">
+
+        <input
+          type="checkbox"
+          id="optFrame"
+          aria-label="Отображение рамки"
+        >
+
+        <span></span>
+
+      </label>
+
+    </div>
+
+    <div class="opt">
+
+      <div>
+
+        <div class="opt-title">
+          Анимация рамки
+        </div>
+
+        <div class="opt-sub">
+          Свечение и движущиеся частицы
+        </div>
+
+      </div>
+
+      <label class="sw">
+
+        <input
+          type="checkbox"
+          id="optFrameAnimation"
+          aria-label="Анимация рамки"
+        >
+
+        <span></span>
+
+      </label>
+
+    </div>
+
+  `;
+
+  settings.appendChild(panel);
+
+  /* Сохранение */
+
+  function saveFramePrefs() {
+
+    try {
+
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify(framePrefs)
+      );
+
+    } catch (_) {}
+
+  }
+
+  /* Применение настроек */
+
+  function applyFramePrefs() {
+
+    document.body.classList.toggle(
+      "frames-disabled",
+      !framePrefs.enabled
+    );
+
+    document.body.classList.toggle(
+      "frame-animation-disabled",
+      !framePrefs.animation
+    );
+
+    el("optFrame").checked =
+      framePrefs.enabled;
+
+    el("optFrameAnimation").checked =
+      framePrefs.animation;
+
+    el("optFrameAnimation").disabled =
+      !framePrefs.enabled;
+
+  }
+
+  /* Включение и отключение рамки */
+
+  el("optFrame").onchange = event => {
+
+    framePrefs.enabled =
+      event.target.checked;
+
+    saveFramePrefs();
+
+    applyFramePrefs();
+
+  };
+
+  /* Включение и отключение анимации */
+
+  el("optFrameAnimation").onchange = event => {
+
+    framePrefs.animation =
+      event.target.checked;
+
+    saveFramePrefs();
+
+    applyFramePrefs();
+
+  };
+
+  /* Запуск */
+
+  applyFramePrefs();
+
+})();
+</script>
+
 </body>
 </html>
