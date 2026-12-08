@@ -4684,5 +4684,385 @@ sep.appendChild(beforeRow);
 
 })();
 </script>
+ 
+<style>
+  /* STREAKLY 0.6.5 — Оформление профиля */
+
+  #openAppearance {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 16px;
+    margin: 16px 0;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 18px;
+    background: rgba(255,255,255,.07);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+    font-family: inherit;
+  }
+
+  .appearance-icon {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    background: rgba(139,108,255,.18);
+    color: #c4b1ff;
+  }
+
+  .appearance-button-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .appearance-button-title {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .appearance-button-sub {
+    font-size: 12px;
+    opacity: .6;
+    margin-top: 5px;
+  }
+
+  #appearanceScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: linear-gradient(
+      155deg,
+      #24203c,
+      #131525 45%,
+      #10131d
+    );
+    color: #fff;
+    padding: max(24px, env(safe-area-inset-top))
+      18px
+      calc(30px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+  }
+
+  #appearanceScreen.is-open {
+    display: block;
+  }
+
+  .appearance-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  #appearanceBack {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,.1);
+    background: rgba(255,255,255,.08);
+    color: #fff;
+    font-size: 24px;
+    cursor: pointer;
+  }
+
+  .appearance-heading {
+    font-size: 21px;
+    font-weight: 700;
+  }
+
+  .appearance-description {
+    font-size: 13px;
+    opacity: .6;
+    margin-bottom: 22px;
+  }
+
+  #appearanceContent #frameSettings {
+    border: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  #appearanceContent .opt-title-main {
+    display: none;
+  }
+
+  #appearanceContent .frame-choice-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 12px;
+  }
+
+  #appearanceContent .frame-choice-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px 8px;
+    min-height: 170px;
+    border-radius: 20px;
+    font-weight: 600;
+  }
+
+  .appearance-frame-preview {
+    width: 110px;
+    height: 110px;
+    max-width: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
+  #appearanceContent .frame-choice-btn.active {
+    border-color: #b6a1ff;
+    background: rgba(139,108,255,.12);
+    box-shadow: 0 0 18px rgba(139,108,255,.15);
+  }
+
+  #appearanceContent
+  .frame-choice-btn[data-frame="solaris"].active {
+    border-color: #ffcb73;
+    background: rgba(255,180,60,.12);
+    box-shadow: 0 0 18px rgba(255,180,60,.15);
+  }
+
+  #appearanceContent .frame-choice-sub {
+    text-align: center;
+    margin-top: 14px;
+  }
+
+  .appearance-rarity {
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  body.appearance-open {
+    overflow: hidden;
+  }
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  const profile =
+    document.getElementById("view-profile");
+
+  const settings =
+    document.getElementById("frameSettings");
+
+  if (!profile || !settings) return;
+
+  if (document.getElementById("appearanceScreen")) {
+    return;
+  }
+
+  // Кнопка в профиле
+
+  const button = document.createElement("button");
+
+  button.id = "openAppearance";
+  button.type = "button";
+
+  button.innerHTML = `
+    <div class="appearance-icon">
+      <svg width="24" height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round">
+        <circle cx="12" cy="12" r="8"/>
+        <path d="M12 1v4M12 19v4
+                 M1 12h4M19 12h4"/>
+        <circle cx="12" cy="12" r="4"/>
+      </svg>
+    </div>
+
+    <div class="appearance-button-text">
+      <div class="appearance-button-title">
+        Оформление профиля
+      </div>
+
+      <div class="appearance-button-sub">
+        Рамки и анимации
+      </div>
+    </div>
+
+    <span style="font-size:22px;opacity:.5">
+      ›
+    </span>
+  `;
+
+  const profileUser =
+    profile.querySelector(".profile-user");
+
+  if (profileUser) {
+    profileUser.after(button);
+  } else {
+    profile.prepend(button);
+  }
+
+  // Отдельное окно оформления
+
+  const screen = document.createElement("section");
+
+  screen.id = "appearanceScreen";
+
+  screen.innerHTML = `
+    <div class="appearance-header">
+
+      <button
+        type="button"
+        id="appearanceBack"
+        aria-label="Назад"
+      >‹</button>
+
+      <div class="appearance-heading">
+        Оформление профиля
+      </div>
+
+    </div>
+
+    <div class="appearance-description">
+      Создай свой уникальный стиль
+    </div>
+
+    <div id="appearanceContent"></div>
+  `;
+
+  document.body.appendChild(screen);
+
+  // Перенос существующих настроек
+
+  const content =
+    document.getElementById("appearanceContent");
+
+  content.appendChild(settings);
+
+  // Добавление изображений рамок
+
+  const frames = {
+    eclipse: {
+      rarity: "Редкая",
+      color: "#bba0ff"
+    },
+    solaris: {
+      rarity: "Эпическая",
+      color: "#ffcb73"
+    }
+  };
+
+  settings
+    .querySelectorAll(".frame-choice-btn")
+    .forEach(btn => {
+
+      const code = btn.dataset.frame;
+      const item = frames[code];
+
+      if (!item) return;
+
+      const preview =
+        document.createElement("img");
+
+      preview.className =
+        "appearance-frame-preview";
+
+      preview.src =
+        "./assets/frames/" + code + ".png";
+
+      preview.alt = "";
+      preview.draggable = false;
+
+      const rarity =
+        document.createElement("span");
+
+      rarity.className = "appearance-rarity";
+      rarity.textContent = item.rarity;
+      rarity.style.color = item.color;
+
+      btn.prepend(preview);
+      btn.appendChild(rarity);
+
+    });
+
+  const choiceTitle =
+    settings.querySelector(".frame-choice-title");
+
+  if (choiceTitle) {
+    choiceTitle.textContent = "Коллекция рамок";
+  }
+
+  const choiceSub =
+    settings.querySelector(".frame-choice-sub");
+
+  if (choiceSub) {
+    choiceSub.textContent =
+      "Выбери рамку для своего аватара";
+  }
+
+  // Открытие окна
+
+  function openAppearance() {
+
+    screen.classList.add("is-open");
+
+    document.body.classList.add(
+      "appearance-open"
+    );
+
+    screen.scrollTop = 0;
+
+  }
+
+  // Закрытие окна
+
+  function closeAppearance() {
+
+    screen.classList.remove("is-open");
+
+    document.body.classList.remove(
+      "appearance-open"
+    );
+
+  }
+
+  button.addEventListener(
+    "click",
+    openAppearance
+  );
+
+  document
+    .getElementById("appearanceBack")
+    .addEventListener(
+      "click",
+      closeAppearance
+    );
+
+  document.addEventListener("keydown", event => {
+
+    if (
+      event.key === "Escape" &&
+      screen.classList.contains("is-open")
+    ) {
+      closeAppearance();
+    }
+
+  });
+
+})();
+</script>
+
 </body>
 </html>
