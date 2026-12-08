@@ -7641,5 +7641,632 @@ sep.appendChild(beforeRow);
 })();
 </script>
 
+<style>
+  /* STREAKLY 0.7.4 — Feature Management */
+
+  #openAdminFeatures {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 16px;
+    margin: 12px 0;
+    border: 1px solid rgba(164,125,255,.25);
+    border-radius: 18px;
+    background: rgba(139,108,255,.08);
+    color: #fff;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+    font-family: inherit;
+  }
+
+  #adminFeaturesScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 10003;
+    display: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: linear-gradient(
+      155deg,
+      #24203c,
+      #131525 45%,
+      #10131d
+    );
+    color: #fff;
+    padding: max(24px, env(safe-area-inset-top))
+      18px
+      calc(30px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+  }
+
+  #adminFeaturesScreen.is-open {
+    display: block;
+  }
+
+  .feature-card {
+    padding: 16px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 18px;
+    background: rgba(255,255,255,.045);
+  }
+
+  .feature-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .feature-description {
+    font-size: 12px;
+    color: #aaa6bd;
+    line-height: 1.5;
+    margin-bottom: 14px;
+  }
+
+  .feature-modes {
+    display: flex;
+    gap: 6px;
+  }
+
+  .feature-mode-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 5px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 11px;
+    background: rgba(255,255,255,.04);
+    color: #aaa6bd;
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .feature-mode-btn.active[data-mode="off"] {
+    background: rgba(160,160,180,.14);
+    border-color: #77778a;
+    color: #fff;
+  }
+
+  .feature-mode-btn.active[data-mode="testing"] {
+    background: rgba(139,108,255,.25);
+    border-color: #9874ff;
+    color: #d3c4ff;
+  }
+
+  .feature-mode-btn.active[data-mode="public"] {
+    background: rgba(70,210,140,.13);
+    border-color: #55c995;
+    color: #85e9b5;
+  }
+
+  .feature-mode-btn:disabled {
+    opacity: .5;
+    cursor: default;
+  }
+
+  .feature-status {
+    font-size: 12px;
+    margin-top: 12px;
+    color: #aaa6bd;
+  }
+
+  #adminFeaturesStatus {
+    font-size: 12px;
+    color: #aaa6bd;
+    margin: 15px 0;
+    line-height: 1.5;
+  }
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  function mountFeatures() {
+
+    const developer =
+      document.getElementById("developerScreen");
+
+    const content =
+      document.getElementById("devContent");
+
+    if (!developer || !content) return;
+
+    if (
+      document.getElementById("adminFeaturesScreen")
+    ) return;
+
+    // Кнопка в панели разработчика
+
+    const button = document.createElement("button");
+
+    button.id = "openAdminFeatures";
+    button.type = "button";
+
+    button.innerHTML = `
+      <div class="appearance-icon">
+
+        <svg width="24" height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round">
+
+          <path d="M9 3h6"/>
+          <path d="M10 3v7L4 19
+                   a1.5 1.5 0 0 0 1.5 2h13
+                   a1.5 1.5 0 0 0 1.5-2
+                   L14 10V3"/>
+          <path d="M7 16h10"/>
+
+        </svg>
+
+      </div>
+
+      <div class="appearance-button-text">
+
+        <div class="appearance-button-title">
+          Управление функциями
+        </div>
+
+        <div class="appearance-button-sub">
+          Тестирование и публикация обновлений
+        </div>
+
+      </div>
+
+      <span style="font-size:22px;opacity:.5">
+        ›
+      </span>
+    `;
+
+    const usersButton =
+      document.getElementById("openAdminUsers");
+
+    if (usersButton) {
+
+      usersButton.after(button);
+
+    } else {
+
+      content.prepend(button);
+
+    }
+
+    // Отдельное окно управления
+
+    const screen =
+      document.createElement("section");
+
+    screen.id = "adminFeaturesScreen";
+
+    screen.innerHTML = `
+
+      <div class="dev-header">
+
+        <button type="button"
+          class="dev-back"
+          id="adminFeaturesBack"
+          aria-label="Назад">‹</button>
+
+        <div class="dev-heading">
+          Управление функциями
+        </div>
+
+        <button type="button"
+          class="dev-back"
+          id="adminFeaturesRefresh"
+          aria-label="Обновить">↻</button>
+
+      </div>
+
+      <div class="feature-description">
+        Управляй доступом к новым возможностям
+        STREAKLY.
+      </div>
+
+      <div id="adminFeaturesStatus"></div>
+
+      <div id="adminFeaturesList"></div>
+
+      <div class="dev-note">
+        Режим тестирования доступен владельцу.
+        Публичный режим открывает подключённую
+        функцию всем пользователям.
+      </div>
+
+    `;
+
+    document.body.appendChild(screen);
+
+    const el = id =>
+      document.getElementById(id);
+
+    let features = [];
+
+    let loading = false;
+    let saving = false;
+
+    const modes = [
+
+      ["off", "Выкл."],
+
+      ["testing", "Тест"],
+
+      ["public", "Для всех"]
+
+    ];
+
+    const modeNames = {
+
+      off: "Отключено",
+
+      testing: "Только разработчик",
+
+      public: "Доступно всем"
+
+    };
+
+    function status(text, error = false) {
+
+      const node =
+        el("adminFeaturesStatus");
+
+      node.textContent = text;
+
+      node.style.color =
+        error ? "#ff9a9a" : "#aaa6bd";
+
+    }
+
+    function createText(
+      className, value
+    ) {
+
+      const node =
+        document.createElement("div");
+
+      node.className = className;
+
+      node.textContent =
+        String(value ?? "");
+
+      return node;
+
+    }
+
+    // Отображение функций
+
+    function renderFeatures() {
+
+      const list =
+        el("adminFeaturesList");
+
+      list.replaceChildren();
+
+      const order = [
+
+        "new_frames",
+        "shop",
+        "inventory",
+        "referrals",
+        "friends",
+        "leaderboards"
+
+      ];
+
+      const position = code => {
+
+        const index = order.indexOf(code);
+
+        return index === -1
+          ? order.length
+          : index;
+
+      };
+
+      const sorted = [...features].sort(
+        (a, b) =>
+          position(a.code) -
+          position(b.code)
+      );
+
+      for (const feature of sorted) {
+
+        const card =
+          document.createElement("div");
+
+        card.className = "feature-card";
+
+        card.append(
+
+          createText(
+            "feature-title",
+            feature.title
+          ),
+
+          createText(
+            "feature-description",
+            feature.description
+          )
+
+        );
+
+        const controls =
+          document.createElement("div");
+
+        controls.className =
+          "feature-modes";
+
+        for (const [mode, label] of modes) {
+
+          const btn =
+            document.createElement("button");
+
+          btn.type = "button";
+
+          btn.className =
+            "feature-mode-btn";
+
+          btn.dataset.mode = mode;
+
+          btn.textContent = label;
+
+          btn.classList.toggle(
+            "active",
+            feature.mode === mode
+          );
+
+          btn.setAttribute(
+            "aria-pressed",
+            String(feature.mode === mode)
+          );
+
+          btn.disabled =
+            saving || loading;
+
+          btn.addEventListener(
+            "click",
+            () => setFeature(feature, mode)
+          );
+
+          controls.appendChild(btn);
+
+        }
+
+        card.appendChild(controls);
+
+        const state = createText(
+          "feature-status",
+          modeNames[feature.mode]
+            || "Неизвестный режим"
+        );
+
+        if (feature.mode === "public") {
+
+          state.style.color = "#85e9b5";
+
+        } else if (
+          feature.mode === "testing"
+        ) {
+
+          state.style.color = "#b4a0ff";
+
+        }
+
+        card.appendChild(state);
+
+        list.appendChild(card);
+
+      }
+
+    }
+
+    // Получаем список с сервера
+
+    async function loadFeatures() {
+
+      if (loading || saving) return;
+
+      loading = true;
+
+      status("Загрузка функций...");
+
+      renderFeatures();
+
+      try {
+
+        const result =
+          await api("adminFeatures");
+
+        if (
+          result?.ok !== true ||
+          !Array.isArray(result.features)
+        ) {
+
+          throw new Error("load_error");
+
+        }
+
+        features = result.features;
+
+        status(
+          "Функций: " + features.length
+        );
+
+      } catch (_) {
+
+        status(
+          "Не удалось загрузить функции",
+          true
+        );
+
+      } finally {
+
+        loading = false;
+
+        renderFeatures();
+
+      }
+
+    }
+
+    // Сохраняем выбранный режим
+
+    async function setFeature(
+      feature, mode
+    ) {
+
+      if (saving || loading) return;
+
+      if (feature.mode === mode) return;
+
+      if (mode === "public") {
+
+        const confirmed = window.confirm(
+          "Открыть доступ к функции «" +
+          feature.title +
+          "» для всех пользователей?"
+        );
+
+        if (!confirmed) return;
+
+      }
+
+      saving = true;
+
+      status("Сохранение изменений...");
+
+      renderFeatures();
+
+      try {
+
+        const result = await api(
+          "adminSetFeature",
+          {
+            code: feature.code,
+            mode
+          }
+        );
+
+        if (
+          result?.ok !== true ||
+          !result.feature
+        ) {
+
+          throw new Error("save_error");
+
+        }
+
+        features = features.map(item =>
+
+          item.code === feature.code
+
+            ? result.feature
+
+            : item
+
+        );
+
+        status(
+          "Сохранено: " + feature.title
+        );
+
+      } catch (_) {
+
+        status(
+          "Не удалось сохранить. Обнови список.",
+          true
+        );
+
+      } finally {
+
+        saving = false;
+
+        renderFeatures();
+
+      }
+
+    }
+
+    // Открытие меню
+
+    button.addEventListener(
+      "click",
+      () => {
+
+        screen.classList.add("is-open");
+
+        screen.scrollTop = 0;
+
+        loadFeatures();
+
+      }
+    );
+
+    // Возвращение назад
+
+    el("adminFeaturesBack")
+      .addEventListener("click", () => {
+
+        screen.classList.remove("is-open");
+
+      });
+
+    // Ручное обновление
+
+    el("adminFeaturesRefresh")
+      .addEventListener(
+        "click",
+        loadFeatures
+      );
+
+  }
+
+  // Ждём серверной проверки прав
+
+  const observer = new MutationObserver(() => {
+
+    if (
+      document.getElementById("developerScreen") &&
+      document.getElementById("devContent")
+    ) {
+
+      mountFeatures();
+
+      observer.disconnect();
+
+    }
+
+  });
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+
+  mountFeatures();
+
+  if (
+    document.getElementById("adminFeaturesScreen")
+  ) {
+
+    observer.disconnect();
+
+  }
+
+  setTimeout(() => {
+    observer.disconnect();
+  }, 60000);
+
+})();
+</script>
+
 </body>
 </html>
