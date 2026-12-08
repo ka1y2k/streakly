@@ -3801,5 +3801,282 @@
 
 })();
 </script>
+ 
+<style>
+  /* STREAKLY 0.6 — Eclipse Frame */
+
+  .eclipse-container {
+    position: relative;
+    width: 180px;
+    height: 180px;
+    margin: 0 auto 16px;
+    isolation: isolate;
+  }
+
+  .eclipse-container .profile-avatar {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 68%;
+    height: 68%;
+    margin: 0;
+    border: none;
+    box-shadow: none;
+    z-index: 1;
+  }
+
+  .eclipse-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    z-index: 3;
+    animation: eclipseGlow 4s ease-in-out infinite;
+  }
+
+  /* Лунное сияние */
+
+  .eclipse-aura {
+    position: absolute;
+    inset: 12%;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow:
+      0 0 28px 8px rgba(157, 73, 255, .4),
+      0 0 50px 12px rgba(106, 42, 220, .2);
+    z-index: 0;
+    animation: eclipseAura 5s ease-in-out infinite;
+  }
+
+  /* Движущаяся космическая энергия */
+
+  .eclipse-energy {
+    position: absolute;
+    inset: 8%;
+    border-radius: 50%;
+    background: conic-gradient(
+      transparent 0deg,
+      rgba(154, 67, 255, .7) 50deg,
+      transparent 110deg,
+      transparent 180deg,
+      rgba(234, 178, 255, .8) 240deg,
+      transparent 310deg
+    );
+
+    -webkit-mask: radial-gradient(
+      circle,
+      transparent 59%,
+      black 65%,
+      black 68%,
+      transparent 74%
+    );
+
+    mask: radial-gradient(
+      circle,
+      transparent 59%,
+      black 65%,
+      black 68%,
+      transparent 74%
+    );
+
+    z-index: 2;
+    pointer-events: none;
+    animation: eclipseRotate 9s linear infinite;
+  }
+
+  /* Звёздные частицы */
+
+  .eclipse-particle {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #fff1ff;
+    box-shadow:
+      0 0 5px #ffffff,
+      0 0 10px #c38aff;
+    z-index: 4;
+    pointer-events: none;
+    animation: eclipseTwinkle 3s ease-in-out infinite;
+  }
+
+  @keyframes eclipseGlow {
+    0%, 100% {
+      filter: brightness(1)
+        drop-shadow(0 0 5px #a95aff66);
+    }
+
+    50% {
+      filter: brightness(1.16)
+        drop-shadow(0 0 11px #b96affaa);
+    }
+  }
+
+  @keyframes eclipseAura {
+    0%, 100% {
+      opacity: .45;
+      transform: scale(.96);
+    }
+
+    50% {
+      opacity: .85;
+      transform: scale(1.05);
+    }
+  }
+
+  @keyframes eclipseRotate {
+    from {
+      transform: rotate(0deg);
+    }
+
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes eclipseTwinkle {
+    0%, 100% {
+      opacity: 0;
+      transform: scale(.4);
+    }
+
+    50% {
+      opacity: 1;
+      transform: scale(1.4);
+    }
+  }
+
+  .eclipse-container.paused * {
+    animation-play-state: paused !important;
+  }
+
+  #view-profile[hidden] .eclipse-container * {
+    animation-play-state: paused !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .eclipse-container * {
+      animation: none !important;
+    }
+  }
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  const avatar = document.getElementById("profileAvatar");
+
+  if (!avatar) return;
+
+  if (document.getElementById("eclipseContainer")) return;
+
+  /* Создаём контейнер рамки */
+
+  const container = document.createElement("div");
+
+  container.id = "eclipseContainer";
+  container.className = "eclipse-container";
+
+  avatar.before(container);
+
+  container.appendChild(avatar);
+
+  /* Добавляем лунное сияние */
+
+  const aura = document.createElement("div");
+
+  aura.className = "eclipse-aura";
+
+  container.appendChild(aura);
+
+  /* Космическая энергия */
+
+  const energy = document.createElement("div");
+
+  energy.className = "eclipse-energy";
+
+  container.appendChild(energy);
+
+  /* Загружаем оригинальную рамку */
+
+  const frame = document.createElement("img");
+
+  frame.className = "eclipse-frame";
+
+  frame.alt = "";
+
+  frame.src = "./assets/frames/eclipse.png";
+
+  frame.onerror = () => {
+
+    container.before(avatar);
+
+    container.remove();
+
+    console.error("Не удалось загрузить Eclipse");
+
+  };
+
+  container.appendChild(frame);
+
+  /* Создаём звёздные частицы */
+
+  for (let i = 0; i < 24; i++) {
+
+    const particle = document.createElement("span");
+
+    particle.className = "eclipse-particle";
+
+    const angle = i / 24 * Math.PI * 2;
+
+    const radius = 37 + Math.random() * 10;
+
+    particle.style.left =
+      (50 + Math.cos(angle) * radius) + "%";
+
+    particle.style.top =
+      (50 + Math.sin(angle) * radius) + "%";
+
+    particle.style.animationDelay =
+      -(Math.random() * 5) + "s";
+
+    particle.style.animationDuration =
+      (2 + Math.random() * 3) + "s";
+
+    const size = 1 + Math.random() * 3;
+
+    particle.style.width = size + "px";
+    particle.style.height = size + "px";
+
+    container.appendChild(particle);
+
+  }
+
+  /* Останавливаем анимацию при сворачивании */
+
+  function updateAnimation() {
+
+    container.classList.toggle(
+      "paused",
+      document.hidden
+    );
+
+  }
+
+  document.addEventListener(
+    "visibilitychange",
+    updateAnimation
+  );
+
+  updateAnimation();
+
+})();
+</script>
+
 </body>
 </html>
