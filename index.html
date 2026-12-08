@@ -3436,6 +3436,370 @@
 
 })();
 </script>
+<style>
+  /* STREAKLY 0.5 — ежедневные награды */
 
+  .reward-title {
+    font-size: 19px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .reward-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 16px 0;
+  }
+
+  .reward-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 14px 6px;
+    border-radius: 16px;
+    border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.05);
+  }
+
+  .reward-day.final {
+    grid-column: span 3;
+    padding: 20px;
+    background: rgba(143,123,255,.10);
+  }
+
+  .reward-day.available {
+    border-color: #b9a8ff;
+    background: rgba(143,123,255,.16);
+    box-shadow: inset 0 0 20px rgba(143,123,255,.08);
+  }
+
+  .reward-day.received {
+    border-color: rgba(132,211,172,.35);
+    background: rgba(132,211,172,.08);
+  }
+
+  .reward-day-label {
+    color: #b0b0bb;
+    font-size: 13px;
+  }
+
+  .reward-amount {
+    font-size: 19px;
+    font-weight: 700;
+  }
+
+  .reward-state {
+    font-size: 11px;
+    color: #a4a4b0;
+  }
+
+  .reward-day.received .reward-state {
+    color: #84d3ac;
+  }
+
+  .reward-coin {
+    width: 36px;
+    height: 36px;
+    border: 1.5px solid #b9a8ff;
+    border-radius: 50%;
+    color: #d3c7ff;
+    background: rgba(169,152,255,.09);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  #rewardClaim {
+    width: 100%;
+    padding: 14px;
+    border-radius: 14px;
+    font-size: 16px;
+  }
+
+  #rewardClaim:disabled {
+    opacity: .45;
+    cursor: default;
+  }
+
+  #rewardMessage {
+    text-align: center;
+    font-size: 13px;
+    color: #b0b0bb;
+    margin-top: 12px;
+  }
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  const profile = document.getElementById("view-profile");
+
+  if (!profile || document.getElementById("dailyRewards")) {
+    return;
+  }
+
+  const el = id => document.getElementById(id);
+
+  let wallet = null;
+  let busy = false;
+
+  /* Создание карточки наград */
+
+  const rewards = document.createElement("div");
+
+  rewards.id = "dailyRewards";
+  rewards.className = "card";
+
+  rewards.innerHTML = `
+
+    <div class="reward-title">
+      Ежедневные награды
+    </div>
+
+    <div class="opt-sub">
+      Заходите каждый день и получайте валюту S
+    </div>
+
+    <div class="reward-grid" id="rewardGrid"></div>
+
+    <button class="primary" id="rewardClaim" disabled>
+      Загрузка...
+    </button>
+
+    <div id="rewardMessage" role="status"></div>
+
+  `;
+
+  profile.querySelector(".profile-user").after(rewards);
+
+  /* Отображение баланса */
+
+  function renderWallet() {
+
+    if (!wallet) return;
+
+    el("profileBalance").textContent =
+      Number(wallet.balance).toLocaleString("ru-RU");
+
+    const note = profile.querySelector(
+      ".profile-currency-note"
+    );
+
+    if (note) {
+      note.textContent = "Баланс S";
+    }
+
+    const grid = el("rewardGrid");
+
+    grid.replaceChildren();
+
+    const claimedToday =
+      Boolean(wallet.claimedToday);
+
+    const streak =
+      Number(wallet.streak) || 0;
+
+    const nextDay =
+      Number(wallet.nextDay) || 1;
+
+    for (let day = 1; day <= 7; day++) {
+
+      const card = document.createElement("div");
+
+      card.className =
+        "reward-day" +
+        (day === 7 ? " final" : "");
+
+      const received =
+        day <= streak &&
+        (claimedToday || streak !== 7);
+
+      const available =
+        !claimedToday && day === nextDay;
+
+      if (received) {
+        card.classList.add("received");
+      }
+
+      if (available) {
+        card.classList.add("available");
+      }
+
+      card.innerHTML = `
+
+        <div class="reward-day-label">
+          День ${day}
+        </div>
+
+        <div class="reward-coin">S</div>
+
+        <div class="reward-amount">
+          ${day === 7 ? 250 : 25}
+        </div>
+
+        <div class="reward-state">
+          ${
+            received
+              ? "✓ Получено"
+              : available
+                ? "Доступно"
+                : "Ожидание"
+          }
+        </div>
+
+      `;
+
+      grid.appendChild(card);
+
+    }
+
+    const btn = el("rewardClaim");
+
+    btn.disabled = busy || claimedToday;
+
+    btn.textContent = claimedToday
+      ? "Награда получена"
+      : `Получить ${wallet.nextReward} S`;
+
+    el("rewardMessage").textContent = claimedToday
+      ? "Следующая награда завтра, после 00:00 UTC"
+      : "Не пропускайте дни, чтобы сохранить серию.";
+
+  }
+
+  /* Получение кошелька с сервера */
+
+  async function loadWallet() {
+
+    try {
+
+      const data = await api("wallet");
+
+      if (
+        !data ||
+        data.error ||
+        data.balance == null
+      ) {
+        throw new Error("wallet_error");
+      }
+
+      wallet = data;
+
+      renderWallet();
+
+    } catch (error) {
+
+      el("rewardClaim").disabled = true;
+
+      el("rewardClaim").textContent =
+        "Награды недоступны";
+
+      el("rewardMessage").textContent =
+        "Не удалось загрузить баланс. Откройте профиль повторно.";
+
+    }
+
+  }
+
+  /* Получение ежедневной награды */
+
+  el("rewardClaim").onclick = async () => {
+
+    if (
+      busy ||
+      !wallet ||
+      wallet.claimedToday
+    ) return;
+
+    busy = true;
+
+    el("rewardClaim").disabled = true;
+
+    el("rewardClaim").textContent =
+      "Получение...";
+
+    try {
+
+      const result = await api("claimReward");
+
+      if (!result || result.error) {
+        throw new Error("reward_error");
+      }
+
+      await loadWallet();
+
+      if (result.claimed) {
+
+        el("rewardMessage").textContent =
+          `Награда получена: +${result.reward} S`;
+
+        try {
+
+          window.Telegram.WebApp.HapticFeedback
+            ?.notificationOccurred("success");
+
+        } catch (_) {}
+
+      } else {
+
+        el("rewardMessage").textContent =
+          "Сегодня награда уже получена.";
+
+      }
+
+    } catch (error) {
+
+      el("rewardMessage").textContent =
+        "Не удалось получить награду. Попробуйте снова.";
+
+    } finally {
+
+      busy = false;
+
+      if (wallet) {
+
+        el("rewardClaim").disabled =
+          Boolean(wallet.claimedToday);
+
+        el("rewardClaim").textContent =
+          wallet.claimedToday
+            ? "Награда получена"
+            : `Получить ${wallet.nextReward} S`;
+
+      }
+
+    }
+
+  };
+
+  /* Обновление при открытии профиля */
+
+  const tab = document.querySelector(
+    '[data-view="view-profile"]'
+  );
+
+  tab?.addEventListener("click", () => {
+
+    if (!busy) {
+      loadWallet();
+    }
+
+  });
+
+  /* Первоначальная загрузка */
+
+  if (window.Telegram.WebApp.initData) {
+    loadWallet();
+  }
+
+})();
+</script>
 </body>
 </html>
