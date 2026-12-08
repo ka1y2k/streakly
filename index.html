@@ -5064,5 +5064,333 @@ sep.appendChild(beforeRow);
 })();
 </script>
 
+<style>
+  /* STREAKLY 0.6.6 — Glacier */
+
+  #appearanceContent
+  .frame-choice-btn[data-frame="glacier"].active {
+    border-color: #9deaff;
+    background: rgba(80,190,255,.12);
+    box-shadow: 0 0 20px rgba(80,190,255,.2);
+  }
+
+  .eclipse-container.frame-glacier .eclipse-frame {
+    animation: glacierGlow 4s ease-in-out infinite;
+  }
+
+  .eclipse-container.frame-glacier .eclipse-aura {
+    box-shadow:
+      0 0 24px 8px rgba(100,210,255,.4),
+      0 0 48px 12px rgba(50,150,255,.2);
+    animation: glacierAura 5s ease-in-out infinite;
+  }
+
+  .eclipse-container.frame-glacier .eclipse-energy {
+    background: conic-gradient(
+      transparent 0deg,
+      #b9f4ff 45deg,
+      transparent 100deg,
+      transparent 180deg,
+      #55cfff 240deg,
+      #e4faff 270deg,
+      transparent 320deg
+    );
+
+    animation: eclipseRotate 12s linear infinite;
+  }
+
+  .glacier-snow {
+    position: absolute;
+    z-index: 4;
+    color: #e2f8ff;
+    pointer-events: none;
+    line-height: 1;
+    text-shadow:
+      0 0 5px #fff,
+      0 0 9px #67d9ff;
+
+    animation: glacierSnow
+      5s linear infinite;
+  }
+
+  @keyframes glacierGlow {
+    0%, 100% {
+      filter:
+        brightness(1)
+        drop-shadow(0 0 5px #55cfff66);
+    }
+
+    50% {
+      filter:
+        brightness(1.2)
+        drop-shadow(0 0 13px #9deaffaa);
+    }
+  }
+
+  @keyframes glacierAura {
+    0%, 100% {
+      opacity: .4;
+      transform: scale(.96);
+    }
+
+    50% {
+      opacity: .85;
+      transform: scale(1.04);
+    }
+  }
+
+  @keyframes glacierSnow {
+    0% {
+      opacity: 0;
+      transform:
+        translate(0,-12px)
+        rotate(0deg);
+    }
+
+    20% {
+      opacity: .9;
+    }
+
+    75% {
+      opacity: .7;
+    }
+
+    100% {
+      opacity: 0;
+      transform:
+        translate(8px,28px)
+        rotate(160deg);
+    }
+  }
+
+  body.frames-disabled .glacier-snow,
+  body.frame-animation-disabled .glacier-snow {
+    display: none !important;
+    animation: none !important;
+  }
+
+  body.frame-animation-disabled
+  .frame-glacier .eclipse-frame {
+    animation: none !important;
+    filter: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glacier-snow {
+      display: none !important;
+    }
+
+    .frame-glacier * {
+      animation: none !important;
+    }
+  }
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  const container =
+    document.getElementById("eclipseContainer");
+
+  const row =
+    document.querySelector(".frame-choice-row");
+
+  if (!container || !row) return;
+
+  if (row.querySelector('[data-frame="glacier"]')) {
+    return;
+  }
+
+  const frame =
+    container.querySelector(".eclipse-frame");
+
+  if (!frame) return;
+
+  const userId =
+    window.Telegram?.WebApp?.initDataUnsafe?.user?.id
+    ?? "local";
+
+  const storageKey =
+    "streakly_frame_variant:" + userId;
+
+  const glacierKey =
+    "streakly_glacier_selected:" + userId;
+
+  // Создаём карточку Glacier
+
+  const button = document.createElement("button");
+
+  button.type = "button";
+  button.className = "frame-choice-btn";
+  button.dataset.frame = "glacier";
+
+  button.innerHTML = `
+    <img
+      class="appearance-frame-preview"
+      src="./assets/frames/glacier.png"
+      alt=""
+      draggable="false"
+    >
+
+    Glacier
+
+    <span
+      class="appearance-rarity"
+      style="color:#9deaff"
+    >
+      Редкая
+    </span>
+  `;
+
+  row.appendChild(button);
+
+  // Удаление снежинок
+
+  function clearSnow() {
+
+    container
+      .querySelectorAll(".glacier-snow")
+      .forEach(node => node.remove());
+
+  }
+
+  // Создание ледяных частиц
+
+  function createSnow() {
+
+    clearSnow();
+
+    for (let i = 0; i < 22; i++) {
+
+      const snow =
+        document.createElement("span");
+
+      snow.className = "glacier-snow";
+
+      snow.textContent =
+        i % 3 === 0 ? "❄" : "✦";
+
+      const angle =
+        i / 22 * Math.PI * 2;
+
+      const radius =
+        40 + Math.random() * 7;
+
+      snow.style.left =
+        (50 + Math.cos(angle) * radius) + "%";
+
+      snow.style.top =
+        (50 + Math.sin(angle) * radius) + "%";
+
+      snow.style.fontSize =
+        (5 + Math.random() * 7) + "px";
+
+      snow.style.animationDelay =
+        -(Math.random() * 6) + "s";
+
+      snow.style.animationDuration =
+        (3 + Math.random() * 4) + "s";
+
+      container.appendChild(snow);
+
+    }
+
+  }
+
+  // Установка Glacier
+
+  function applyGlacier() {
+
+    container.classList.remove(
+      "frame-eclipse",
+      "frame-solaris"
+    );
+
+    container.classList.add("frame-glacier");
+
+    frame.src =
+      "./assets/frames/glacier.png";
+
+    container
+      .querySelectorAll(".eclipse-particle")
+      .forEach(node => node.remove());
+
+    row
+      .querySelectorAll(".frame-choice-btn")
+      .forEach(btn => {
+
+        const active = btn === button;
+
+        btn.classList.toggle("active", active);
+
+        btn.setAttribute(
+          "aria-pressed",
+          String(active)
+        );
+
+      });
+
+    createSnow();
+
+    try {
+
+      localStorage.setItem(
+        glacierKey,
+        "true"
+      );
+
+    } catch (_) {}
+
+  }
+
+  button.addEventListener(
+    "click",
+    applyGlacier
+  );
+
+  // Возврат к Eclipse или Solaris
+
+  row
+    .querySelectorAll(
+      '[data-frame="eclipse"],' +
+      '[data-frame="solaris"]'
+    )
+    .forEach(btn => {
+
+      btn.addEventListener("click", () => {
+
+        container.classList.remove(
+          "frame-glacier"
+        );
+
+        clearSnow();
+
+        try {
+
+          localStorage.removeItem(glacierKey);
+
+        } catch (_) {}
+
+      }, true);
+
+    });
+
+  // Восстановление выбранной рамки
+
+  try {
+
+    if (
+      localStorage.getItem(glacierKey) === "true"
+    ) {
+      applyGlacier();
+    }
+
+  } catch (_) {}
+
+})();
+</script>
+
 </body>
 </html>
