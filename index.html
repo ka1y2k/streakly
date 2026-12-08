@@ -2668,5 +2668,774 @@
 })();
 </script>
 
+<style>
+
+  /* ============================= */
+  /* STREAKLY 0.4 — PROFILE        */
+  /* ============================= */
+
+  .tabbar .tab {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .profile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 4px 0 16px;
+  }
+
+  .profile-title {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -.5px;
+  }
+
+  /* Валюта S */
+
+  .s-balance {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 13px 7px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.15);
+    background: rgba(255,255,255,.06);
+  }
+
+  .s-coin {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid #b9a8ff;
+    border-radius: 50%;
+    color: #d3c7ff;
+    background: rgba(169,152,255,.09);
+    font-size: 19px;
+    font-weight: 700;
+    box-shadow: 0 0 12px rgba(169,152,255,.12);
+  }
+
+  .s-amount {
+    font-size: 17px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Карточка пользователя */
+
+  .profile-user {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 26px 16px;
+    text-align: center;
+  }
+
+  .profile-avatar {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    border: 2px solid rgba(185,168,255,.65);
+    background: #29263e;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+    box-shadow: 0 0 24px rgba(143,123,255,.15);
+  }
+
+  .profile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .profile-avatar span {
+    font-size: 34px;
+    font-weight: 700;
+    color: #d3c7ff;
+  }
+
+  .profile-name {
+    font-size: 23px;
+    font-weight: 700;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .profile-username {
+    color: #a4a4b0;
+    font-size: 14px;
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .profile-member {
+    margin-top: 14px;
+    padding: 7px 12px;
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 999px;
+    font-size: 12px;
+    color: #c5b9ef;
+  }
+
+  /* Статистика */
+
+  .profile-section-title {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 22px 2px 12px;
+  }
+
+  .profile-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .profile-stat {
+    margin: 0;
+    min-height: 132px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .profile-stat svg {
+    width: 25px;
+    height: 25px;
+    fill: none;
+    stroke: #b9a8ff;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .profile-stat-value {
+    font-size: 29px;
+    font-weight: 700;
+    letter-spacing: -.7px;
+    margin-top: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .profile-stat-label {
+    color: #a4a4b0;
+    font-size: 13px;
+    margin-top: 4px;
+  }
+
+  /* Меню профиля */
+
+  .profile-menu {
+    padding: 4px 16px;
+  }
+
+  .profile-menu-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-height: 58px;
+    padding: 12px 0;
+    background: transparent;
+    border: none;
+    color: #fff;
+    text-align: left;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .profile-menu-row + .profile-menu-row {
+    border-top: 1px solid rgba(255,255,255,.09);
+  }
+
+  .profile-menu-row svg {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: #b9a8ff;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .profile-menu-text {
+    flex: 1;
+  }
+
+  .profile-menu-soon {
+    color: #8e8e93;
+    font-size: 12px;
+  }
+
+  .profile-menu-arrow {
+    color: #8e8e93;
+    font-size: 22px;
+  }
+
+  .profile-menu-row:disabled {
+    opacity: .5;
+    cursor: default;
+  }
+
+  .profile-version {
+    text-align: center;
+    color: #8e8e93;
+    font-size: 12px;
+    padding: 12px 0;
+  }
+
+  .profile-currency-note {
+    text-align: right;
+    color: #a4a4b0;
+    font-size: 11px;
+    margin: -7px 2px 12px;
+  }
+
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  if (document.getElementById("view-profile")) return;
+
+  const el = id => document.getElementById(id);
+
+  /* Иконки */
+
+  const icons = {
+
+    user: `
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="4"/>
+        <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>
+      </svg>
+    `,
+
+    bell: `
+      <svg viewBox="0 0 24 24">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+        <path d="M10 21h4"/>
+      </svg>
+    `,
+
+    flame: `
+      <svg viewBox="0 0 24 24">
+        <path d="M12 2c1 6 7 8 7 14a7 7 0 0 1-14 0c0-4 3-7 5-9 0 3 2 4 2 4 2-3 1-6 0-9z"/>
+      </svg>
+    `,
+
+    calendar: `
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="16" rx="3"/>
+        <path d="M3 10h18M8 3v4M16 3v4"/>
+        <path d="m8 15 3 3 5-5"/>
+      </svg>
+    `,
+
+    trophy: `
+      <svg viewBox="0 0 24 24">
+        <path d="M7 3h10v7a5 5 0 0 1-10 0z"/>
+        <path d="M7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4"/>
+        <path d="M12 15v5M7 21h10"/>
+      </svg>
+    `,
+
+    friends: `
+      <svg viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="3"/>
+        <path d="M3 21v-3a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3"/>
+        <path d="M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v2"/>
+      </svg>
+    `,
+
+    gift: `
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="8" width="18" height="4" rx="1"/>
+        <path d="M5 12v9h14v-9M12 8v13"/>
+        <path d="M12 8C4 8 5 1 9 3c2 1 3 5 3 5z"/>
+        <path d="M12 8c8 0 7-7 3-5-2 1-3 5-3 5z"/>
+      </svg>
+    `,
+
+    palette: `
+      <svg viewBox="0 0 24 24">
+        <path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3 2 2 0 0 1 1.5-3.2h2a3 3 0 0 0 3-3C21 7 17 3 12 3z"/>
+        <circle cx="7.5" cy="10" r=".7"/>
+        <circle cx="11" cy="7" r=".7"/>
+        <circle cx="16" cy="8" r=".7"/>
+        <circle cx="7" cy="15" r=".7"/>
+      </svg>
+    `,
+
+    settings: `
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>
+      </svg>
+    `
+
+  };
+
+  /* Создание страницы профиля */
+
+  const profile = document.createElement("section");
+
+  profile.className = "view";
+  profile.id = "view-profile";
+  profile.hidden = true;
+
+  profile.innerHTML = `
+
+    <div class="profile-header">
+
+      <div class="profile-title">
+        Профиль
+      </div>
+
+      <div class="s-balance">
+        <span class="s-coin">S</span>
+        <span class="s-amount" id="profileBalance">—</span>
+      </div>
+
+    </div>
+
+    <div class="profile-currency-note">
+      Валюта скоро появится
+    </div>
+
+    <div class="card profile-user">
+
+      <div class="profile-avatar" id="profileAvatar">
+        <span>?</span>
+      </div>
+
+      <div class="profile-name" id="profileName">
+        Пользователь
+      </div>
+
+      <div class="profile-username" id="profileUsername">
+      </div>
+
+      <div class="profile-member">
+        Участник STREAKLY
+      </div>
+
+    </div>
+
+    <div class="profile-section-title">
+      Моя статистика
+    </div>
+
+    <div class="profile-stats">
+
+      <div class="card profile-stat">
+
+        ${icons.bell}
+
+        <div>
+
+          <div class="profile-stat-value"
+               id="profileCompleted">0</div>
+
+          <div class="profile-stat-label">
+            Выполнено напоминаний
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="card profile-stat">
+
+        ${icons.flame}
+
+        <div>
+
+          <div class="profile-stat-value"
+               id="profileStreak">0 дн.</div>
+
+          <div class="profile-stat-label">
+            Лучшая серия
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="card profile-stat">
+
+        ${icons.calendar}
+
+        <div>
+
+          <div class="profile-stat-value"
+               id="profileActivity">0 дн.</div>
+
+          <div class="profile-stat-label">
+            Дней активности
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="card profile-stat">
+
+        ${icons.trophy}
+
+        <div>
+
+          <div class="profile-stat-value"
+               id="profileAchievements">0</div>
+
+          <div class="profile-stat-label">
+            Достижения
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="profile-section-title">
+      Возможности
+    </div>
+
+    <div class="card profile-menu">
+
+      <button class="profile-menu-row" disabled>
+
+        ${icons.friends}
+
+        <span class="profile-menu-text">
+          Друзья
+        </span>
+
+        <span class="profile-menu-soon">
+          Скоро
+        </span>
+
+        <span class="profile-menu-arrow">›</span>
+
+      </button>
+
+      <button class="profile-menu-row" disabled>
+
+        ${icons.gift}
+
+        <span class="profile-menu-text">
+          Пригласить друга
+        </span>
+
+        <span class="profile-menu-soon">
+          Скоро
+        </span>
+
+        <span class="profile-menu-arrow">›</span>
+
+      </button>
+
+      <button class="profile-menu-row"
+              id="profileAppearance">
+
+        ${icons.palette}
+
+        <span class="profile-menu-text">
+          Оформление
+        </span>
+
+        <span class="profile-menu-arrow">›</span>
+
+      </button>
+
+      <button class="profile-menu-row"
+              id="profileSettings">
+
+        ${icons.settings}
+
+        <span class="profile-menu-text">
+          Настройки
+        </span>
+
+        <span class="profile-menu-arrow">›</span>
+
+      </button>
+
+    </div>
+
+    <div class="profile-version">
+      STREAKLY · Версия 0.4
+    </div>
+
+  `;
+
+  document.querySelector(".app").appendChild(profile);
+
+  /* Добавление вкладки профиля */
+
+  const profileTab = document.createElement("button");
+
+  profileTab.className = "tab";
+
+  profileTab.dataset.view = "view-profile";
+
+  profileTab.setAttribute("aria-label", "Профиль");
+
+  profileTab.innerHTML = icons.user;
+
+  document.querySelector(".tabbar").appendChild(profileTab);
+
+  profileTab.onclick = () => {
+
+    document.querySelectorAll(".tab").forEach(tab => {
+
+      tab.classList.toggle(
+        "active",
+        tab === profileTab
+      );
+
+    });
+
+    document.querySelectorAll(".view").forEach(view => {
+
+      view.hidden = view.id !== "view-profile";
+
+    });
+
+    el("settings").hidden = true;
+    el("addPanel").hidden = true;
+
+    renderProfile();
+
+    window.scrollTo(0, 0);
+
+  };
+
+  /* Получение данных Telegram */
+
+  function renderTelegramUser() {
+
+    const user =
+      window.Telegram?.WebApp?.initDataUnsafe?.user;
+
+    const fullName = user
+      ? [user.first_name, user.last_name]
+          .filter(Boolean)
+          .join(" ")
+      : "Пользователь";
+
+    el("profileName").textContent =
+      fullName || "Пользователь";
+
+    el("profileUsername").textContent =
+      user?.username
+        ? "@" + user.username
+        : "";
+
+    const avatar = el("profileAvatar");
+
+    avatar.replaceChildren();
+
+    const letter = document.createElement("span");
+
+    letter.textContent =
+      Array.from(fullName || "S")[0].toUpperCase();
+
+    avatar.appendChild(letter);
+
+    if (user?.photo_url) {
+
+      try {
+
+        const photo = new URL(user.photo_url);
+
+        if (photo.protocol !== "https:") return;
+
+        const img = document.createElement("img");
+
+        img.alt = "Аватар пользователя";
+        img.referrerPolicy = "no-referrer";
+
+        img.onload = () => {
+          avatar.replaceChildren(img);
+        };
+
+        img.onerror = () => {
+          avatar.replaceChildren(letter);
+        };
+
+        img.src = photo.href;
+
+      } catch (_) {}
+
+    }
+
+  }
+
+  /* Подсчёт реальной статистики */
+
+  function renderProfile() {
+
+    let completed = 0;
+    let longest = 0;
+    let achievements = 0;
+
+    const activeDays = new Set();
+
+    habits.forEach(habit => {
+
+      const days = Array.isArray(checks[habit.id])
+        ? [...new Set(checks[habit.id])]
+        : [];
+
+      completed += days.length;
+
+      days.forEach(day => {
+
+        activeDays.add(day);
+
+      });
+
+      const streak = bestStreak(days);
+
+      longest = Math.max(longest, streak);
+
+      if (streak >= 7) achievements++;
+
+      if (streak >= 30) achievements++;
+
+    });
+
+    el("profileCompleted").textContent =
+      completed.toLocaleString("ru-RU");
+
+    el("profileStreak").textContent =
+      longest + " дн.";
+
+    el("profileActivity").textContent =
+      activeDays.size + " дн.";
+
+    el("profileAchievements").textContent =
+      achievements.toLocaleString("ru-RU");
+
+  }
+
+  /* Открытие существующих настроек */
+
+  function openSettings(appearanceOnly) {
+
+    const settings = el("settings");
+
+    settings.hidden = false;
+
+    const target = appearanceOnly
+      ? el("wallSettings") || settings
+      : settings;
+
+    target.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+  }
+
+  el("profileAppearance").onclick = () => {
+
+    openSettings(true);
+
+  };
+
+  el("profileSettings").onclick = () => {
+
+    openSettings(false);
+
+  };
+
+  /* Переименование привычек в напоминания */
+
+  el("newName").placeholder =
+    "Новое напоминание";
+
+  function renameInterface() {
+
+    const emptyHome =
+      el("list").querySelector(".muted");
+
+    if (emptyHome) {
+
+      emptyHome.textContent =
+        "Добавьте первое напоминание кнопкой +";
+
+    }
+
+    const emptyBadges =
+      el("badgeList").querySelector(".muted");
+
+    if (emptyBadges) {
+
+      emptyBadges.textContent =
+        "Значки появятся, когда добавите напоминание";
+
+    }
+
+  }
+
+  /* Обновление статистики после загрузки данных */
+
+  const originalRenderHome = renderHome;
+
+  renderHome = function (...args) {
+
+    const result =
+      originalRenderHome.apply(this, args);
+
+    renderProfile();
+    renameInterface();
+
+    return result;
+
+  };
+
+  const originalRenderBadges = renderBadges;
+
+  renderBadges = function (...args) {
+
+    const result =
+      originalRenderBadges.apply(this, args);
+
+    renameInterface();
+
+    return result;
+
+  };
+
+  /* Запуск профиля */
+
+  renderTelegramUser();
+
+  renderProfile();
+
+  renameInterface();
+
+})();
+</script>
+
 </body>
 </html>
