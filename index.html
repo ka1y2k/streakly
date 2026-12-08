@@ -1562,18 +1562,20 @@
     /* Запрет напоминаний на прошедшие даты */
 
     if (selDay <= today) {
-      const p = document.createElement("div");
+  const p = document.createElement("div");
 
-      p.className = "meta";
+  p.className = "meta";
 
-      p.textContent =
-        "На прошедший день напоминание поставить нельзя";
+  p.textContent =
+    selDay === today
+      ? "Напоминания можно создавать только с завтрашнего дня"
+      : "На прошедший день напоминание поставить нельзя";
 
-      sep.appendChild(p);
-      info.appendChild(sep);
+  sep.appendChild(p);
+  info.appendChild(sep);
 
-      return;
-    }
+  return;
+}
 
     /* Создание напоминания */
 
