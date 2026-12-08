@@ -8406,5 +8406,860 @@ sep.appendChild(beforeRow);
 })();
 </script>
 
+<style>
+  /* STREAKLY 0.7.5 — Error Logs Panel */
+
+  #openAdminErrors {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 16px;
+    margin: 12px 0;
+    border: 1px solid rgba(164,125,255,.25);
+    border-radius: 18px;
+    background: rgba(139,108,255,.08);
+    color: #fff;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+    font-family: inherit;
+  }
+
+  #adminErrorsScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 10004;
+    display: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: linear-gradient(
+      155deg,
+      #24203c,
+      #131525 45%,
+      #10131d
+    );
+    color: #fff;
+    padding: max(24px, env(safe-area-inset-top))
+      18px
+      calc(30px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+  }
+
+  #adminErrorsScreen.is-open {
+    display: block;
+  }
+
+  .error-log-card {
+    padding: 16px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 18px;
+    background: rgba(255,255,255,.045);
+  }
+
+  .error-log-card.resolved {
+    border-color: rgba(85,201,149,.3);
+  }
+
+  .error-log-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #ff9999;
+    margin-bottom: 8px;
+  }
+
+  .error-log-card.resolved .error-log-title {
+    color: #85e9b5;
+  }
+
+  .error-log-sub {
+    font-size: 12px;
+    color: #aaa6bd;
+    overflow-wrap: anywhere;
+    line-height: 1.8;
+  }
+
+  .error-log-filters {
+    display: flex;
+    gap: 6px;
+    margin: 18px 0;
+  }
+
+  .error-filter-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 4px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 12px;
+    background: rgba(255,255,255,.05);
+    color: #aaa6bd;
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .error-filter-btn.active {
+    background: rgba(139,108,255,.25);
+    border-color: #9874ff;
+    color: white;
+  }
+
+  .error-resolve-btn {
+    width: 100%;
+    padding: 12px;
+    margin-top: 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(85,201,149,.3);
+    background: rgba(85,201,149,.1);
+    color: #85e9b5;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .error-resolve-btn:disabled {
+    opacity: .5;
+  }
+
+  #adminErrorsSearch {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 14px;
+    background: #222233;
+    color: white;
+    font-size: 15px;
+    box-sizing: border-box;
+    font-family: inherit;
+    margin-top: 16px;
+  }
+
+  #adminErrorsStatus {
+    font-size: 12px;
+    color: #aaa6bd;
+    margin: 14px 0;
+  }
+
+  #adminErrorsSummary {
+    margin-bottom: 16px;
+  }
+</style>
+
+<script>
+(() => {
+
+  "use strict";
+
+  function mountErrors() {
+
+    const developer =
+      document.getElementById("developerScreen");
+
+    const content =
+      document.getElementById("devContent");
+
+    if (!developer || !content) return;
+
+    if (
+      document.getElementById("adminErrorsScreen")
+    ) return;
+
+    // Кнопка журнала ошибок
+
+    const button = document.createElement("button");
+
+    button.id = "openAdminErrors";
+    button.type = "button";
+
+    button.innerHTML = `
+      <div class="appearance-icon">
+
+        <svg width="24" height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round">
+
+          <rect x="3" y="4"
+            width="18" height="16" rx="3"/>
+
+          <path d="M7 9l4 4-4 4M14 17h3"/>
+
+        </svg>
+
+      </div>
+
+      <div class="appearance-button-text">
+
+        <div class="appearance-button-title">
+          Журнал ошибок
+        </div>
+
+        <div class="appearance-button-sub">
+          Сбои приложения и диагностика
+        </div>
+
+      </div>
+
+      <span style="font-size:22px;opacity:.5">
+        ›
+      </span>
+    `;
+
+    const featuresButton =
+      document.getElementById("openAdminFeatures");
+
+    if (featuresButton) {
+
+      featuresButton.after(button);
+
+    } else {
+
+      content.prepend(button);
+
+    }
+
+    // Отдельное окно
+
+    const screen =
+      document.createElement("section");
+
+    screen.id = "adminErrorsScreen";
+
+    screen.innerHTML = `
+
+      <div class="dev-header">
+
+        <button type="button"
+          class="dev-back"
+          id="adminErrorsBack"
+          aria-label="Назад">‹</button>
+
+        <div class="dev-heading">
+          Журнал ошибок
+        </div>
+
+        <button type="button"
+          class="dev-back"
+          id="adminErrorsRefresh"
+          aria-label="Обновить">↻</button>
+
+      </div>
+
+      <div id="adminErrorsSummary"
+        class="dev-grid"></div>
+
+      <input type="search"
+        id="adminErrorsSearch"
+        placeholder="Поиск ошибки, кода или ID"
+        autocomplete="off">
+
+      <div class="error-log-filters">
+
+        <button type="button"
+          class="error-filter-btn active"
+          data-error-filter="all">
+          Все
+        </button>
+
+        <button type="button"
+          class="error-filter-btn"
+          data-error-filter="open">
+          Открытые
+        </button>
+
+        <button type="button"
+          class="error-filter-btn"
+          data-error-filter="resolved">
+          Исправленные
+        </button>
+
+      </div>
+
+      <div id="adminErrorsStatus"></div>
+
+      <div id="adminErrorsList"></div>
+
+      <div class="dev-note">
+        Отображаются последние 200 записей.
+        Статистика рассчитана по загруженным
+        записям. Повторяющиеся ошибки
+        объединяются сервером.
+      </div>
+
+    `;
+
+    document.body.appendChild(screen);
+
+    const el = id =>
+      document.getElementById(id);
+
+    let errors = [];
+    let filter = "all";
+    let loading = false;
+    let saving = false;
+    let timer = null;
+    let generation = 0;
+
+    function createText(
+      className, value
+    ) {
+
+      const node =
+        document.createElement("div");
+
+      node.className = className;
+
+      node.textContent =
+        String(value ?? "");
+
+      return node;
+
+    }
+
+    function formatDate(value) {
+
+      if (!value) return "Неизвестно";
+
+      const date = new Date(value);
+
+      if (!Number.isFinite(date.getTime())) {
+        return "Неизвестно";
+      }
+
+      return date.toLocaleString("ru-RU");
+
+    }
+
+    function status(message, failed = false) {
+
+      const node = el("adminErrorsStatus");
+
+      node.textContent = message;
+
+      node.style.color =
+        failed ? "#ff9999" : "#aaa6bd";
+
+    }
+
+    // Карточки общей статистики
+
+    function renderSummary() {
+
+      const summary =
+        el("adminErrorsSummary");
+
+      summary.replaceChildren();
+
+      const items = [
+
+        [
+          "Всего записей",
+          errors.length
+        ],
+
+        [
+          "Не исправлено",
+          errors.filter(e => !e.resolved).length
+        ],
+
+        [
+          "Исправлено",
+          errors.filter(e => e.resolved).length
+        ],
+
+        [
+          "Всего повторений",
+          errors.reduce(
+            (sum, e) =>
+              sum + Number(e.occurrences || 0),
+            0
+          )
+        ]
+
+      ];
+
+      for (const [label, value] of items) {
+
+        const card =
+          document.createElement("div");
+
+        card.className = "dev-card";
+
+        card.append(
+
+          createText(
+            "dev-value",
+            value.toLocaleString("ru-RU")
+          ),
+
+          createText(
+            "dev-label",
+            label
+          )
+
+        );
+
+        summary.appendChild(card);
+
+      }
+
+    }
+
+    // Отображение ошибок
+
+    function renderErrors() {
+
+      renderSummary();
+
+      const search =
+        el("adminErrorsSearch")
+          .value.trim().toLowerCase();
+
+      const filtered = errors.filter(e => {
+
+        if (
+          filter === "open" &&
+          e.resolved
+        ) return false;
+
+        if (
+          filter === "resolved" &&
+          !e.resolved
+        ) return false;
+
+        const text = [
+
+          e.message,
+          e.error_code,
+          e.source,
+          e.app_version,
+          e.tg_id
+
+        ].join(" ").toLowerCase();
+
+        return text.includes(search);
+
+      });
+
+      const list = el("adminErrorsList");
+
+      list.replaceChildren();
+
+      if (!filtered.length) {
+
+        list.appendChild(
+          createText(
+            "error-log-sub",
+            "Нет подходящих записей"
+          )
+        );
+
+        return;
+
+      }
+
+      for (const e of filtered) {
+
+        const card =
+          document.createElement("div");
+
+        card.className =
+          "error-log-card" +
+          (e.resolved ? " resolved" : "");
+
+        card.appendChild(
+
+          createText(
+            "error-log-title",
+
+            (e.resolved ? "✓ " : "⚠ ") +
+            e.message
+          )
+
+        );
+
+        const details = [
+
+          "Код: " + e.error_code,
+
+          "Источник: " + e.source,
+
+          "Уровень: " + e.severity,
+
+          "Версия: " +
+            (e.app_version || "Неизвестно"),
+
+          "Telegram ID: " +
+            (e.tg_id ?? "Система"),
+
+          "Повторений: " + e.occurrences,
+
+          "Первое появление: " +
+            formatDate(e.first_seen_at),
+
+          "Последнее появление: " +
+            formatDate(e.last_seen_at),
+
+          "Статус: " +
+            (e.resolved
+              ? "Исправлено"
+              : "Открыто")
+
+        ];
+
+        for (const text of details) {
+
+          card.appendChild(
+            createText("error-log-sub", text)
+          );
+
+        }
+
+        if (e.resolved_at) {
+
+          card.appendChild(
+
+            createText(
+              "error-log-sub",
+              "Исправлено: " +
+              formatDate(e.resolved_at)
+            )
+
+          );
+
+        }
+
+        const resolveButton =
+          document.createElement("button");
+
+        resolveButton.type = "button";
+
+        resolveButton.className =
+          "error-resolve-btn";
+
+        resolveButton.disabled =
+          saving || loading;
+
+        resolveButton.textContent =
+          e.resolved
+            ? "Вернуть в открытые"
+            : "Отметить исправленной";
+
+        resolveButton.addEventListener(
+          "click",
+          () => resolveError(e)
+        );
+
+        card.appendChild(resolveButton);
+
+        list.appendChild(card);
+
+      }
+
+    }
+
+    // Загрузка журнала
+
+    async function loadErrors() {
+
+      if (
+        loading ||
+        saving ||
+        document.hidden
+      ) return;
+
+      if (
+        !screen.classList.contains("is-open")
+      ) return;
+
+      loading = true;
+
+      const currentGeneration = generation;
+
+      status("Загрузка ошибок...");
+
+      el("adminErrorsRefresh").disabled = true;
+
+      try {
+
+        const result = await api("adminErrors");
+
+        if (
+          generation !== currentGeneration
+        ) return;
+
+        if (
+          result?.ok !== true ||
+          !Array.isArray(result.errors)
+        ) {
+
+          throw new Error("load_failed");
+
+        }
+
+        errors = result.errors;
+
+        status(
+          "Обновлено: " +
+          new Date().toLocaleTimeString("ru-RU")
+        );
+
+      } catch (_) {
+
+        if (
+          generation === currentGeneration
+        ) {
+
+          status(
+            "Не удалось загрузить журнал",
+            true
+          );
+
+        }
+
+      } finally {
+
+        loading = false;
+
+        el("adminErrorsRefresh").disabled = false;
+
+        if (
+          generation === currentGeneration
+        ) {
+
+          renderErrors();
+
+        }
+
+      }
+
+    }
+
+    // Изменение статуса ошибки
+
+    async function resolveError(item) {
+
+      if (saving || loading) return;
+
+      saving = true;
+
+      const currentGeneration = generation;
+
+      status("Сохранение...");
+
+      renderErrors();
+
+      try {
+
+        const result = await api(
+          "adminResolveError",
+          {
+            id: item.id,
+            resolved: !item.resolved
+          }
+        );
+
+        if (
+          currentGeneration !== generation
+        ) return;
+
+        if (
+          result?.ok !== true ||
+          !result.item
+        ) {
+
+          throw new Error("save_failed");
+
+        }
+
+        errors = errors.map(e =>
+
+          String(e.id) === String(item.id)
+
+            ? result.item
+
+            : e
+
+        );
+
+        status("Статус сохранён");
+
+      } catch (_) {
+
+        if (
+          generation === currentGeneration
+        ) {
+
+          status(
+            "Не удалось изменить статус",
+            true
+          );
+
+        }
+
+      } finally {
+
+        saving = false;
+
+        if (
+          generation === currentGeneration
+        ) {
+
+          renderErrors();
+
+        }
+
+      }
+
+    }
+
+    // Открытие журнала
+
+    function openErrors() {
+
+      if (
+        screen.classList.contains("is-open")
+      ) return;
+
+      generation++;
+
+      screen.classList.add("is-open");
+
+      screen.scrollTop = 0;
+
+      status("Загрузка...");
+
+      loadErrors();
+
+      timer = setInterval(loadErrors, 30000);
+
+    }
+
+    // Закрытие журнала
+
+    function closeErrors() {
+
+      generation++;
+
+      screen.classList.remove("is-open");
+
+      errors = [];
+
+      el("adminErrorsList").replaceChildren();
+
+      el("adminErrorsSummary").replaceChildren();
+
+      if (timer !== null) {
+
+        clearInterval(timer);
+
+        timer = null;
+
+      }
+
+    }
+
+    button.addEventListener(
+      "click", openErrors
+    );
+
+    el("adminErrorsBack")
+      .addEventListener(
+        "click", closeErrors
+      );
+
+    el("adminErrorsRefresh")
+      .addEventListener(
+        "click", loadErrors
+      );
+
+    el("adminErrorsSearch")
+      .addEventListener(
+        "input", renderErrors
+      );
+
+    screen
+      .querySelectorAll("[data-error-filter]")
+      .forEach(btn => {
+
+        btn.addEventListener("click", () => {
+
+          filter = btn.dataset.errorFilter;
+
+          screen
+            .querySelectorAll(
+              "[data-error-filter]"
+            )
+            .forEach(b => {
+
+              b.classList.toggle(
+                "active",
+                b === btn
+              );
+
+            });
+
+          renderErrors();
+
+        });
+
+      });
+
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+
+        if (!document.hidden) {
+          loadErrors();
+        }
+
+      }
+    );
+
+  }
+
+  // Ждём создания панели разработчика
+
+  const observer = new MutationObserver(() => {
+
+    if (
+      document.getElementById("developerScreen") &&
+      document.getElementById("devContent")
+    ) {
+
+      mountErrors();
+
+      observer.disconnect();
+
+    }
+
+  });
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+
+  mountErrors();
+
+  if (
+    document.getElementById("adminErrorsScreen")
+  ) {
+
+    observer.disconnect();
+
+  }
+
+  setTimeout(() => {
+    observer.disconnect();
+  }, 60000);
+
+})();
+</script>
+
 </body>
 </html>
