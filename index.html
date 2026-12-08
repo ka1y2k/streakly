@@ -1561,7 +1561,7 @@
 
     /* Запрет напоминаний на прошедшие даты */
 
-    if (selDay < today) {
+    if (selDay <= today) {
       const p = document.createElement("div");
 
       p.className = "meta";
