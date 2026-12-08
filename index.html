@@ -1129,30 +1129,106 @@
 
   /* Запросы к серверу */
 
-  async function api(action, extra = {}) {
-    const res = await fetch(FUNC_URL, {
+  
+/* STREAKLY 0.7.7 — API Diagnostics */
+
+async function api(action, extra = {}) {
+
+  function report(code) {
+
+    // Защита от зацикливания журнала ошибок
+
+    if (action === "logError") return;
+
+    try {
+
+      if (
+        typeof window.streaklyReportError
+          === "function"
+      ) {
+
+        void window.streaklyReportError(code);
+
+      }
+
+    } catch (_) {}
+
+  }
+
+  let res;
+
+  try {
+
+    res = await fetch(FUNC_URL, {
+
       method: "POST",
 
       headers: {
+
         "Content-Type": "application/json",
+
         "apikey": PUBLISHABLE_KEY,
-        "Authorization": "Bearer " + PUBLISHABLE_KEY
+
+        "Authorization":
+          "Bearer " + PUBLISHABLE_KEY
+
       },
 
       body: JSON.stringify({
+
+        ...extra,
+
         action,
+
         initData,
-        tzOffset,
-        ...extra
+
+        tzOffset
+
       })
+
     });
 
-    if (!res.ok) {
-      throw new Error("status " + res.status);
+  } catch (error) {
+
+    report("network_error");
+
+    throw error;
+
+  }
+
+  // Проверка ответа сервера
+
+  if (!res.ok) {
+
+    // Ошибки авторизации и неправильного ввода
+    // не считаем техническими сбоями
+
+    if (res.status >= 500) {
+
+      report("api_error");
+
     }
 
-    return res.json();
+    throw new Error("status " + res.status);
+
   }
+
+  // Проверка полученных данных
+
+  try {
+
+    return await res.json();
+
+  } catch (error) {
+
+    report("api_error");
+
+    throw error;
+
+  }
+
+}
+
 
   /* Карточка привычки */
 
@@ -8279,7 +8355,7 @@ sep.appendChild(beforeRow);
 
   window.streaklyErrorTrackingStarted = true;
 
-  const APP_VERSION = "0.7.6";
+  const APP_VERSION = "0.7.7";
 
   const lastSent = new Map();
 
